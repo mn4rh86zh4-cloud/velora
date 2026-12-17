@@ -76,12 +76,16 @@ jobs:
       - name: Summarize errors
         if: failure()
         run: |
-          {
-            echo "## Core tests failed"
-            echo '```'
-            cat spm-*.log bench-*.log 2>/dev/null | grep -E "error:|failed|XCTAssert|Fatal" | head -80
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          cat spm-*.log bench-*.log 2>/dev/null \
+            | grep -E "error:|failed|XCTAssert|Fatal" \
+            | sed "s|$GITHUB_WORKSPACE/||g" | awk '!seen[$0]++' | head -60 > errs.txt || true
+          { echo "## Core tests failed"; echo '```'; cat errs.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Also publish as annotations (readable on public repos without login), 6 lines each, max 10.
+          split -l 6 errs.txt errpart_ || true
+          n=0; for f in errpart_*; do [ -f "$f" ] || continue; n=$((n+1))
+            msg="$(sed -e 's/%/%25/g' -e 's/\r//g' "$f" | awk 'BEGIN{ORS="%0A"}{print}')"
+            echo "::error title=core errors $n::$msg"
+          done
 
       - name: Upload logs
         if: always()
@@ -189,12 +193,14 @@ jobs:
       - name: Summarize compile errors
         if: failure()
         run: |
-          {
-            echo "## iOS build failed: first compiler errors"
-            echo '```'
-            grep -E "error:|\*\* BUILD FAILED" xcodebuild.log 2>/dev/null | sort -u | head -80
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "error:|\*\* BUILD FAILED" xcodebuild.log 2>/dev/null \
+            | sed "s|$GITHUB_WORKSPACE/||g" | awk '!seen[$0]++' | head -60 > errs.txt || true
+          { echo "## iOS build failed: first compiler errors"; echo '```'; cat errs.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          split -l 6 errs.txt errpart_ || true
+          n=0; for f in errpart_*; do [ -f "$f" ] || continue; n=$((n+1))
+            msg="$(sed -e 's/%/%25/g' -e 's/\r//g' "$f" | awk 'BEGIN{ORS="%0A"}{print}')"
+            echo "::error title=ios errors $n::$msg"
+          done
 
       - name: Upload build log
         if: always()
