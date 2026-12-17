@@ -13,6 +13,7 @@
 		0000000056454C4F52410008 /* AthleteBiomechanics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410007 /* AthleteBiomechanics.swift */; };
 		0000000056454C4F5241000A /* InputAndReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410009 /* InputAndReplay.swift */; };
 		0000000056454C4F5241000C /* CupAndPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000B /* CupAndPersistence.swift */; };
+		0000000056454C4F52410061 /* CareerLeagueAndEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410060 /* CareerLeagueAndEvents.swift */; };
 		0000000056454C4F5241000E /* TacticalAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000D /* TacticalAI.swift */; };
 		0000000056454C4F52410010 /* MatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000F /* MatchEngine.swift */; };
 		0000000056454C4F52410012 /* VeloraMeshAndBadges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410011 /* VeloraMeshAndBadges.swift */; };
@@ -34,6 +35,7 @@
 		0000000056454C4F52410037 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410036 /* CoreHaptics.framework */; };
 		0000000056454C4F52410039 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410038 /* Foundation.framework */; };
 		0000000056454C4F5241002B /* VeloraPhysicsAndRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */; };
+		0000000056454C4F52410063 /* CareerLeagueAndEventsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410062 /* CareerLeagueAndEventsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,6 +55,7 @@
 		0000000056454C4F52410007 /* AthleteBiomechanics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AthleteBiomechanics.swift"; path = "Sources/VeloraCore/AthleteBiomechanics.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F52410009 /* InputAndReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "InputAndReplay.swift"; path = "Sources/VeloraCore/InputAndReplay.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F5241000B /* CupAndPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CupAndPersistence.swift"; path = "Sources/VeloraCore/CupAndPersistence.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410060 /* CareerLeagueAndEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CareerLeagueAndEvents.swift"; path = "Sources/VeloraCore/CareerLeagueAndEvents.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F5241000D /* TacticalAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TacticalAI.swift"; path = "Sources/VeloraCore/TacticalAI.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F5241000F /* MatchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MatchEngine.swift"; path = "Sources/VeloraCore/MatchEngine.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F52410011 /* VeloraMeshAndBadges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraMeshAndBadges.swift"; path = "Sources/VeloraApp/VeloraMeshAndBadges.swift"; sourceTree = SOURCE_ROOT; };
@@ -69,6 +72,7 @@
 		0000000056454C4F52410026 /* skill_moves.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "skill_moves.json"; path = "Resources/Data/skill_moves.json"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F52410028 /* localization.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "localization.json"; path = "Resources/Data/localization.json"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraPhysicsAndRulesTests.swift"; path = "Tests/VeloraCoreTests/VeloraPhysicsAndRulesTests.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410062 /* CareerLeagueAndEventsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CareerLeagueAndEventsTests.swift"; path = "Tests/VeloraCoreTests/CareerLeagueAndEventsTests.swift"; sourceTree = SOURCE_ROOT; };
 		0000000056454C4F5241002E /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "UIKit.framework"; path = "System/Library/Frameworks/UIKit.framework"; sourceTree = SDKROOT; };
 		0000000056454C4F52410030 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "Metal.framework"; path = "System/Library/Frameworks/Metal.framework"; sourceTree = SDKROOT; };
 		0000000056454C4F52410032 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "MetalKit.framework"; path = "System/Library/Frameworks/MetalKit.framework"; sourceTree = SDKROOT; };
@@ -125,6 +129,7 @@
 				0000000056454C4F52410007 /* AthleteBiomechanics.swift */,
 				0000000056454C4F52410009 /* InputAndReplay.swift */,
 				0000000056454C4F5241000B /* CupAndPersistence.swift */,
+				0000000056454C4F52410060 /* CareerLeagueAndEvents.swift */,
 				0000000056454C4F5241000D /* TacticalAI.swift */,
 				0000000056454C4F5241000F /* MatchEngine.swift */,
 			);
@@ -169,6 +174,7 @@
 			isa = PBXGroup;
 			children = (
 				0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */,
+				0000000056454C4F52410062 /* CareerLeagueAndEventsTests.swift */,
 			);
 			name = "VeloraTests";
 			sourceTree = "<group>";
@@ -287,6 +293,7 @@
 				0000000056454C4F52410008 /* AthleteBiomechanics.swift in Sources */,
 				0000000056454C4F5241000A /* InputAndReplay.swift in Sources */,
 				0000000056454C4F5241000C /* CupAndPersistence.swift in Sources */,
+				0000000056454C4F52410061 /* CareerLeagueAndEvents.swift in Sources */,
 				0000000056454C4F5241000E /* TacticalAI.swift in Sources */,
 				0000000056454C4F52410010 /* MatchEngine.swift in Sources */,
 				0000000056454C4F52410012 /* VeloraMeshAndBadges.swift in Sources */,
@@ -305,6 +312,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0000000056454C4F5241002B /* VeloraPhysicsAndRulesTests.swift in Sources */,
+				0000000056454C4F52410063 /* CareerLeagueAndEventsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

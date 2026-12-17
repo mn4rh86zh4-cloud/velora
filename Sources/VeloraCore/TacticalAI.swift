@@ -691,7 +691,12 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             .filter { ($0.position - carrier.position.xy).dot(dribbleAim) > 0 }
             .map { $0.position.distance(to: carrier.position.xy + dribbleAim * 3.0) }
             .min() ?? 15.0
-        let dribbleUtility = dribbleAggression + MathUtil.clamp((spaceAhead - 2.8) * 0.10, -0.25, 0.46)
+        // Under pressure a quick release beats a dribble; in the final third with space, attack the goal.
+        let underPressure = nearestDefDist < 2.4
+        let dribblingNorm = Float(carrier.definition.attributes.dribbling) / 100.0
+        let pressurePenalty: Float = underPressure ? (0.20 - 0.14 * dribblingNorm) : 0.0
+        let finalThirdDrive: Float = (distToGoal < 32.0 && spaceAhead > 4.0) ? 0.14 : 0.0
+        let dribbleUtility = dribbleAggression + MathUtil.clamp((spaceAhead - 2.8) * 0.10, -0.25, 0.46) - pressurePenalty + finalThirdDrive
         let shouldShield = nearestDefDist < 1.55 && spaceAhead < 2.2
         candidates.append(DecisionOption(
             utility: dribbleUtility,
@@ -723,8 +728,13 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             let isOffside = (mateFwdX > 0.05) && (mateFwdX > ballFwdX + 0.12) && (mateFwdX > oppSecondLastFwdX + 0.05)
             if isOffside { continue }
 
-            // 1) Direct Pass to Feet
-            let passVec = mate.position - carrier.position.xy
+            // 1) Direct Pass to Feet, judged against where the receiver will be when the ball arrives (the engine's
+            // assisted aim leads moving receivers the same way)
+            let rawPassDist = mate.position.distance(to: carrier.position.xy)
+            let rawSpeed: Float = MathUtil.clamp(12.0 + rawPassDist * 0.36, 12.5, 25.0)
+            let receiverLead = mate.velocity * (min(1.4, rawPassDist / (rawSpeed * 0.8)) * 0.8)
+            let receivePoint = mate.position + (receiverLead.length > 7.0 ? receiverLead.normalized * 7.0 : receiverLead)
+            let passVec = receivePoint - carrier.position.xy
             let passDist = passVec.length
             if passDist >= 3.2 && passDist <= 42.0 {
                 let passSpeed: Float = MathUtil.clamp(12.0 + passDist * 0.36, 12.5, 25.0)
@@ -742,7 +752,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                     let ballTimeAtT = ballTravelTime * t
                     minInterceptionMargin = min(minInterceptionMargin, defArrivalTime - ballTimeAtT)
 
-                    let dRec = opp.position.distance(to: mate.position)
+                    let dRec = opp.position.distance(to: receivePoint)
                     if dRec < 5.0 {
                         receiverPressure += (5.0 - dRec) * 0.10
                     }
@@ -755,7 +765,8 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 if minInterceptionMargin > -0.05 {
                     let lofted = passDist > 26.5 && minInterceptionMargin < 0.35
                     let charge = MathUtil.clamp((passDist - 4.0) / 28.0, 0.20, 0.92)
-                    let util = 0.26 + min(0.36, minInterceptionMargin * 0.35) + progressionGain * 1.18 - receiverPressure - backpassPenalty + switchBonus
+                    let safeOutletBonus: Float = (underPressure && minInterceptionMargin > 0.2 && receiverPressure < 0.2) ? 0.16 : 0.0
+                    let util = 0.26 + min(0.36, minInterceptionMargin * 0.35) + progressionGain * 1.18 - receiverPressure - backpassPenalty + switchBonus + safeOutletBonus
                     candidates.append(DecisionOption(
                         utility: util,
                         moveDir: passDir,

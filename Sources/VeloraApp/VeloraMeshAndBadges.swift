@@ -241,7 +241,8 @@ public enum VeloraAthleteMeshBuilder {
             profileRadiusAtZ: (Float, Float) -> Float, // (zNorm, theta) -> radius multiplier around 1.0
             startDome: Float = 0.14,
             endDome: Float = 0.14,
-            ringCount: Int? = nil
+            ringCount: Int? = nil,
+            endDomeMaterial: UInt32? = nil
         ) {
             struct Ring {
                 var profileZ: Float
@@ -271,8 +272,12 @@ public enum VeloraAthleteMeshBuilder {
                 ringList.append(Ring(profileZ: 1, z: 1 + endDome * sin(phi), radiusScale: cos(phi), normalZ: endDome * sin(phi), lateral: cos(phi)))
             }
 
-            for ring in ringList {
-                let mat = materialAtZ(ring.profileZ)
+            let bodyRingCount = ringList.count - domeRings
+            for (ringIndex, ring) in ringList.enumerated() {
+                // End-dome rings can override the material (e.g. the shirt over the shoulders, so the collar trim
+                // is only the thin band where the dome starts)
+                let isEndDomeRing = ringIndex >= bodyRingCount
+                let mat = (isEndDomeRing ? endDomeMaterial : nil) ?? materialAtZ(ring.profileZ)
                 for s in 0...slices {
                     let u = Float(s) / Float(slices)
                     let theta = u * 2.0 * .pi
@@ -311,7 +316,7 @@ public enum VeloraAthleteMeshBuilder {
         // 2. Torso & Athletic Chest / Jersey + Collar Trim
         addAnatomicalSegment(
             bone: .chest,
-            materialAtZ: { z in z > 0.90 ? 2 : 1 }, // MAT_SHIRT_SECONDARY collar trim + MAT_SHIRT_PRIMARY
+            materialAtZ: { z in z > 0.97 ? 2 : 1 }, // MAT_SHIRT_SECONDARY collar trim (top ring) + MAT_SHIRT_PRIMARY
             profileRadiusAtZ: { z, theta in
                 // Tapered waist widening smoothly into athletic V-taper chest & pectorals
                 let vTaper = 0.84 + 0.24 * z
@@ -319,7 +324,8 @@ public enum VeloraAthleteMeshBuilder {
                 return vTaper * chestContour
             },
             startDome: 0.10,
-            endDome: 0.24 // rounded shoulders / trapezius instead of a flat-topped barrel
+            endDome: 0.13, // rounded shoulders / trapezius instead of a flat-topped barrel
+            endDomeMaterial: 1 // shirt over the shoulders; the collar trim stays a thin band
         )
 
         // 3. Neck (Skin)

@@ -1,0 +1,186 @@
+import XCTest
+#if canImport(VeloraCore)
+@testable import VeloraCore
+#else
+@testable import Velora
+#endif
+
+final class CareerLeagueAndEventsTests: XCTestCase {
+
+    // MARK: - League calendar & table
+
+    func testDoubleRoundRobinCalendarIsComplete() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let ids = clubs.map(\.id)
+        let league = LeagueSeasonState.createNew(userClubID: ids[0], clubIDs: ids, doubleRoundRobin: true)
+        let n = ids.count - (ids.count % 2)
+
+        XCTAssertEqual(league.totalRounds, 2 * (n - 1))
+        XCTAssertEqual(league.fixtures.count, n * (n - 1))
+        XCTAssertEqual(Set(league.fixtures.map(\.id)).count, league.fixtures.count, "Fixture ids must be unique")
+
+        // Every club plays exactly once per round
+        for round in 0..<league.totalRounds {
+            let inRound = league.fixtures(inRound: round)
+            let teams = inRound.flatMap { [$0.homeClubID, $0.awayClubID] }
+            XCTAssertEqual(teams.count, n)
+            XCTAssertEqual(Set(teams).count, n, "Round \(round) has a club playing twice")
+        }
+        // Every ordered pair (home, away) appears exactly once: each club hosts every other club once
+        var pairs = Set<String>()
+        for f in league.fixtures {
+            XCTAssertNotEqual(f.homeClubID, f.awayClubID)
+            XCTAssertTrue(pairs.insert("\(f.homeClubID)>\(f.awayClubID)").inserted, "Duplicate fixture \(f.homeClubID) v \(f.awayClubID)")
+        }
+        // Home/away balance: nobody hosts more than one game above half
+        for id in league.clubIDs {
+            let homeGames = league.fixtures.filter { $0.homeClubID == id }.count
+            XCTAssertEqual(homeGames, n - 1)
+        }
+    }
+
+    func testSeasonPlaysToCompletionAndTableIsConsistent() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var career = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs)
+        var rounds = 0
+        while !career.season.isComplete && rounds < 200 {
+            if let fixture = career.season.userFixtureThisRound, rounds % 2 == 0 {
+                let userHome = fixture.homeClubID == career.clubID
+                career.recordUserMatch(fixtureID: fixture.id, homeGoals: userHome ? 2 : 0, awayGoals: userHome ? 0 : 1)
+            } else {
+                career.simulateRound()
+            }
+            rounds += 1
+        }
+        XCTAssertTrue(career.season.isComplete)
+        XCTAssertTrue(career.season.fixtures.allSatisfy(\.isPlayed))
+
+        let table = career.season.table()
+        XCTAssertEqual(table.count, career.season.clubIDs.count)
+        let totalPlayed = table.reduce(0) { $0 + $1.played }
+        XCTAssertEqual(totalPlayed, career.season.fixtures.count * 2)
+        XCTAssertEqual(table.reduce(0) { $0 + $1.goalsFor }, table.reduce(0) { $0 + $1.goalsAgainst })
+        for i in 1..<table.count {
+            XCTAssertGreaterThanOrEqual(table[i - 1].points, table[i].points, "Table must be sorted by points")
+        }
+        XCTAssertFalse(career.season.topScorers().isEmpty, "Simulated goals must be credited to scorers")
+
+        let budgetBefore = career.budget
+        let summary = try XCTUnwrap(career.startNextSeasonIfComplete())
+        XCTAssertEqual(summary.seasonNumber, 1)
+        XCTAssertGreaterThan(career.budget, budgetBefore, "Prize money is paid at season end")
+        XCTAssertEqual(career.season.seasonNumber, 2)
+        XCTAssertEqual(career.season.currentRound, 0)
+        XCTAssertEqual(career.history.count, 1)
+    }
+
+    // MARK: - Transfers & lineups
+
+    func testTransfersMovePlayersAndKeepValidLineups() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var career = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs)
+        career.budget = 200_000
+
+        let listing = try XCTUnwrap(career.transferMarket().first)
+        let sellerCountBefore = career.squads[listing.fromClubID]?.count ?? 0
+        try career.buy(playerID: listing.player.id)
+        XCTAssertTrue(career.userSquad.contains { $0.id == listing.player.id })
+        XCTAssertEqual(career.squads[listing.fromClubID]?.count, sellerCountBefore - 1)
+        XCTAssertEqual(career.budget, 200_000 - listing.fee)
+        XCTAssertEqual(Set(career.userSquad.map(\.shirtNumber)).count, career.userSquad.count, "Shirt numbers stay unique")
+
+        // Selling the only goalkeeper is refused
+        let keepers = career.userSquad.filter { $0.primaryPosition == .goalkeeper }
+        if keepers.count == 1 {
+            XCTAssertThrowsError(try career.sell(playerID: keepers[0].id))
+        }
+        let outfielder = try XCTUnwrap(career.userSquad.last { $0.primaryPosition != .goalkeeper })
+        let fee = try career.sell(playerID: outfielder.id)
+        XCTAssertGreaterThan(fee, 0)
+        XCTAssertFalse(career.userSquad.contains { $0.id == outfielder.id })
+
+        // Every squad still fields eleven starters in slot order with a goalkeeper in slot 0
+        for (id, squad) in career.squads {
+            let starters = squad.filter(\.isStarter)
+            XCTAssertEqual(starters.count, 11, "\(id) must field 11 starters")
+            XCTAssertEqual(starters.first?.primaryPosition, .goalkeeper, "\(id) slot 0 must be the goalkeeper")
+            XCTAssertTrue(squad.prefix(11).allSatisfy(\.isStarter), "\(id) starters must come first")
+        }
+
+        // Too poor to buy
+        career.budget = 0
+        if let expensive = career.transferMarket().first {
+            XCTAssertThrowsError(try career.buy(playerID: expensive.player.id)) { error in
+                XCTAssertEqual(error as? CareerError, .insufficientBudget)
+            }
+        }
+    }
+
+    func testCareerStateSurvivesSaveAndLoad() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var career = ManagerCareerState.start(clubID: clubs[1].id, clubs: clubs)
+        career.simulateRound()
+        let store = InMemoryByteStore()
+        let persistence = VeloraPersistenceManager(store: store)
+        try persistence.saveCodable(career, key: "career")
+        let loaded = persistence.loadCodable(ManagerCareerState.self, key: "career", fallback: ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs))
+        XCTAssertEqual(loaded, career)
+    }
+
+    // MARK: - Event challenges & scenario starts
+
+    func testChallengeGoalsAreEvaluatedOnFinalScore() {
+        let catalog = VeloraEventCatalog.challenges
+        XCTAssertGreaterThanOrEqual(catalog.count, 6)
+        XCTAssertEqual(Set(catalog.map(\.id)).count, catalog.count)
+
+        let lateShow = catalog.first { $0.id == "late_show" }!
+        XCTAssertFalse(lateShow.isCompleted(finalHomeGoals: 0, finalAwayGoals: 1))
+        XCTAssertTrue(lateShow.isCompleted(finalHomeGoals: 1, finalAwayGoals: 1))
+
+        let hatTrick = catalog.first { $0.id == "hat_trick_hunt" }!
+        XCTAssertFalse(hatTrick.isCompleted(finalHomeGoals: 2, finalAwayGoals: 0))
+        XCTAssertTrue(hatTrick.isCompleted(finalHomeGoals: 3, finalAwayGoals: 2))
+
+        let wall = catalog.first { $0.id == "the_wall" }!
+        XCTAssertTrue(wall.isCompleted(finalHomeGoals: 0, finalAwayGoals: 0))
+        XCTAssertFalse(wall.isCompleted(finalHomeGoals: 3, finalAwayGoals: 1))
+
+        var progress = EventProgressState()
+        XCTAssertTrue(progress.record(lateShow, finalHomeGoals: 2, finalAwayGoals: 1))
+        XCTAssertTrue(progress.record(lateShow, finalHomeGoals: 2, finalAwayGoals: 1))
+        XCTAssertEqual(progress.stars, lateShow.rewardStars, "Stars are awarded once per challenge")
+        XCTAssertEqual(progress.attempts["late_show"], 2)
+    }
+
+    func testScenarioStartSetsScoreClockAndSendOffs() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let skills = try VeloraDataRepository.loadSkillMoves()
+        let engine = MatchEngine(mode: .fullMatch11v11, homeClub: clubs[0], awayClub: clubs[1], skillMoves: skills,
+                                 humanControlledTeams: [0], matchDurationMinutes: 5)
+        engine.applyScenarioStart(homeGoals: 1, awayGoals: 0, startMinute: 60, homeSentOff: 1)
+        XCTAssertEqual(engine.stats[0].goals, 1)
+        XCTAssertEqual(engine.halfNumber, 2)
+        XCTAssertTrue((59...60).contains(engine.displayMatchMinute), "clock should read 60', got \(engine.displayMatchMinute)")
+        XCTAssertEqual(engine.athletes.filter { $0.teamIndex == 0 && $0.isSentOff }.count, 1)
+        XCTAssertEqual(engine.athletes.filter { $0.teamIndex == 1 && $0.isSentOff }.count, 0)
+
+        // The scenario plays on to full time
+        var tick = 0
+        while engine.phase != .fullTimeCompleted && tick < 20_000 {
+            engine.stepFixedTick(tick: tick, humanInputsByTeam: [0: .neutral])
+            tick += 1
+        }
+        XCTAssertEqual(engine.phase, .fullTimeCompleted, "A 60' start must reach full time")
+        XCTAssertLessThan(tick, 13_000, "Only the last 30 minutes are played (a full 5-minute match is 18,000 ticks)")
+    }
+
+    func testOpponentResolutionForChallenges() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let user = clubs[0]
+        for challenge in VeloraEventCatalog.challenges {
+            let opponent = try XCTUnwrap(challenge.resolveOpponent(userClubID: user.id, clubs: clubs))
+            XCTAssertNotEqual(opponent.id, user.id)
+        }
+    }
+}

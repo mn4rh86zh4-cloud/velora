@@ -1110,9 +1110,19 @@ public final class MatchEngine: @unchecked Sendable {
         let desiredDist: Float = 7.0 + charge * 26.0
         var bestAim = rawDir
         var bestScore: Float = -999
+        let groundPassSpeed: Float = 11.5 + 11.5 * charge
 
         for mate in teammates {
-            let leadOffset = throughLead ? Vec2(atkSign * (5.5 + charge * 5.0), 0) : (mate.velocity.xy * 0.35)
+            let leadOffset: Vec2
+            if throughLead {
+                leadOffset = Vec2(atkSign * (5.5 + charge * 5.0), 0)
+            } else {
+                // Lead a moving receiver to where he will be when the ball arrives (the ball loses ~20% of its
+                // speed on the turf); capped so a sprinting runner is not overhit into space.
+                let travelSeconds = (mate.position.xy - passer.position.xy).length / max(6.0, groundPassSpeed * 0.8)
+                let lead = mate.velocity.xy * (min(1.4, travelSeconds) * 0.8)
+                leadOffset = lead.length > 7.0 ? lead.normalized * 7.0 : lead
+            }
             let targetPos = mate.position.xy + leadOffset
             let delta = targetPos - passer.position.xy
             let dist = delta.length
@@ -1783,6 +1793,34 @@ public final class MatchEngine: @unchecked Sendable {
         } else {
             phase = .fullTimeCompleted
             events.append(MatchBroadcastEvent(tick: tick, matchMinute: 90, kind: .fullTimeWhistle, teamIndex: nil, athleteIndex: nil, detail: "Full-Time"))
+        }
+    }
+
+    /// Event challenges: start from a late-game scenario. Sets the score, jumps the clock to `startMinute` (switching
+    /// to the second half and its kickoff layout when needed) and sends off up to 3 outfielders per side (never
+    /// the kickoff taker). Only applies to full 11v11 matches, before kickoff.
+    public func applyScenarioStart(homeGoals: Int, awayGoals: Int, startMinute: Int, homeSentOff: Int = 0, awaySentOff: Int = 0) {
+        guard mode == .fullMatch11v11 else { return }
+        stats[0].goals = max(0, homeGoals)
+        stats[1].goals = max(0, awayGoals)
+        let minute = MathUtil.clamp(Float(startMinute), 0, 88)
+        if minute >= 45 {
+            halfNumber = 2
+            spawnFull11v11Formation(kickoffTeamIndex: 1)
+            elapsedMatchSeconds = (minute - 45) / 45 * halfDurationRealSeconds
+        } else {
+            elapsedMatchSeconds = minute / 45 * halfDurationRealSeconds
+        }
+        for (team, count) in [(0, homeSentOff), (1, awaySentOff)] where count > 0 {
+            let candidates = athletes
+                .filter { $0.teamIndex == team && $0.definition.primaryPosition.isOutfield && !$0.isSentOff && $0.slotIndex != 9 }
+                .sorted { $0.slotIndex > $1.slotIndex }
+            for a in candidates.prefix(min(count, 3)) {
+                athletes[a.index].isSentOff = true
+                athletes[a.index].position = Vec3(0, pitch.halfWidth + 6.0, 0)
+                athletes[a.index].velocity = .zero
+                stats[team].redCards += 1
+            }
         }
     }
 
