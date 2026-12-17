@@ -680,9 +680,9 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         var candidates: [DecisionOption] = []
 
         // Option A: Shoot (standard, finesse curler, or chip if keeper rushed out!)
-        // Attackers test the keeper from edge-of-box and mid-range (~24.5-29.5 m) whenever a clean sight opens.
+        // Attackers test the keeper from edge-of-box and mid-range (~25.5-30.5 m) whenever a clean sight opens.
         let shootingNorm = Float(carrier.definition.attributes.shooting) / 100.0
-        let shotRange: Float = 24.5 + shootingNorm * 5.0
+        let shotRange: Float = 25.5 + shootingNorm * 5.2
         let oppKeeper = opponents.first(where: \.isGoalkeeper)
         let outfieldOpponents = opponents.filter { !$0.isGoalkeeper }
 
@@ -702,19 +702,19 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 return abs(d.cross(shotAim))
             }.min() ?? 9.0
 
-            var shotUtility: Float = 0.68 + (26.5 - distToGoal) / 14.0 + (shootingNorm - 0.60) * 0.34
+            var shotUtility: Float = 0.80 + (27.5 - distToGoal) / 14.5 + (shootingNorm - 0.60) * 0.34
             if abs(carrier.position.y) < 14.0 && distToGoal < 20.5 {
-                shotUtility += 0.36 // Central penalty-box high-xG zone!
-            } else if abs(carrier.position.y) < 16.0 && distToGoal < 26.5 {
-                shotUtility += 0.14 // Edge-of-box strike zone!
+                shotUtility += 0.34 // Central penalty-box high-xG zone!
+            } else if abs(carrier.position.y) < 17.0 && distToGoal < 27.5 {
+                shotUtility += 0.20 // Edge-of-box & mid-range strike zone!
             }
             if laneOffset < 0.38 {
-                shotUtility -= 0.68
-            } else if laneOffset < 0.70 {
+                shotUtility -= 0.72
+            } else if laneOffset < 0.68 {
                 shotUtility -= 0.24
             }
-            // Time and space to set the feet inside ~25 m is a chance in itself
-            if nearestDefDist > 2.0 && distToGoal < 25.0 && laneOffset >= 0.70 {
+            // Time and space to set the feet inside ~27 m is a chance in itself
+            if nearestDefDist > 1.9 && distToGoal < 27.0 && laneOffset >= 0.68 {
                 shotUtility += 0.16
             }
 
@@ -830,17 +830,20 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 let progressionGain = (mateFwdX - carrierFwdX) / pitch.halfLength
                 let backpassPenalty: Float = (progressionGain < -0.04 && carrierFwdX > 6.0) ? 0.34 : 0.0
                 let switchBonus: Float = (difficulty != .academy && difficulty != .club && abs(mate.position.y - carrier.position.y) > 20.0 && progressionGain > -0.05 && receiverPressure < 0.15) ? 0.26 : 0.0
-                // Final-third box entry & cutback reward: feeding an open runner inside/near the penalty box
+                // Final-third box entry & cutback reward only when the lane is genuinely open
                 var boxEntryBonus: Float = 0.0
-                if carrierFwdX > 22.0 && mateFwdX > 31.0 && abs(mate.position.y) < 13.0 && minInterceptionMargin > 0.02 {
-                    boxEntryBonus = (abs(carrier.position.y) > 10.0) ? 0.34 : 0.22
+                if carrierFwdX > 22.0 && mateFwdX > 31.0 && abs(mate.position.y) < 13.0 && minInterceptionMargin > 0.12 && receiverPressure < 0.32 {
+                    boxEntryBonus = (abs(carrier.position.y) > 10.0) ? 0.28 : 0.18
                 }
 
-                if minInterceptionMargin > -0.03 {
+                // Require a clean interception margin so carriers preserve possession instead of forcing 50/50 turnovers
+                let minSafeMargin: Float = underPressure ? 0.01 : 0.06
+                if minInterceptionMargin > minSafeMargin {
                     let lofted = passDist > 26.5 && minInterceptionMargin < 0.35
                     let charge = MathUtil.clamp((passDist - 4.0) / 28.0, 0.20, 0.92)
-                    let safeOutletBonus: Float = (underPressure && minInterceptionMargin > 0.2 && receiverPressure < 0.2) ? 0.16 : 0.0
-                    let util = 0.26 + min(0.36, minInterceptionMargin * 0.35) + progressionGain * 1.24 - receiverPressure - backpassPenalty + switchBonus + safeOutletBonus + boxEntryBonus
+                    let safeOutletBonus: Float = (underPressure && minInterceptionMargin > 0.22 && receiverPressure < 0.18) ? 0.20 : 0.0
+                    let safetyBonus = min(0.42, minInterceptionMargin * 0.42)
+                    let util = 0.26 + safetyBonus + progressionGain * 1.15 - receiverPressure * 1.15 - backpassPenalty + switchBonus + safeOutletBonus + boxEntryBonus
                     directPassOption = DecisionOption(
                         utility: util,
                         moveDir: passDir,
@@ -871,7 +874,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                         let bestOutfieldOppTime = outfieldOpponents.map { 0.16 + $0.position.distance(to: leadPoint) / 7.7 }.min() ?? 9.0
                         let gkDistToLead = oppKeeper?.position.distance(to: leadPoint) ?? 20.0
 
-                        // Check ground pass lane clearance so ground through-balls aren't fired straight into a defender's shins
+                        // Check ground pass lane clearance so ground through-balls aren't fired into defenders
                         var groundLaneMargin: Float = 10.0
                         for opp in outfieldOpponents {
                             let t = MathUtil.clamp((opp.position - carrier.position.xy).dot(leadDir) / leadDist, 0.08, 0.90)
@@ -879,16 +882,16 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                             let defTime = 0.16 + opp.position.distance(to: lanePt) / 7.4
                             groundLaneMargin = min(groundLaneMargin, defTime - ballTime * t)
                         }
-                        let shouldLoft = leadDist > 23.0 || (leadDist > 12.0 && groundLaneMargin < 0.04)
+                        let canLoftCleanly = leadDist > 18.0 && bestOutfieldOppTime > max(mateTime, ballTime) + 0.24
+                        let shouldLoft = (leadDist > 24.0 && canLoftCleanly) || (canLoftCleanly && groundLaneMargin < 0.06)
 
-                        if mateTime <= ballTime + 0.42 &&
-                           bestOutfieldOppTime > mateTime + 0.08 &&
-                           bestOutfieldOppTime > ballTime - 0.02 &&
-                           gkDistToLead > max(4.2, mateDistToLead * 0.55) &&
-                           (shouldLoft || groundLaneMargin > -0.02) {
+                        if mateTime <= ballTime + 0.36 &&
+                           bestOutfieldOppTime > max(mateTime, ballTime) + 0.16 &&
+                           gkDistToLead > max(4.5, mateDistToLead * 0.60) &&
+                           (shouldLoft || groundLaneMargin > 0.04) {
                             let progression = (leadFwdX - carrierFwdX) / pitch.halfLength
-                            let finalThirdBreakBonus: Float = (leadFwdX > 30.0 && abs(leadPoint.y) < 15.0) ? 0.24 : 0.0
-                            let util = 0.42 + min(0.35, (bestOutfieldOppTime - mateTime) * 0.38) + progression * 1.12 + finalThirdBreakBonus
+                            let finalThirdBreakBonus: Float = (leadFwdX > 30.0 && abs(leadPoint.y) < 15.0) ? 0.20 : 0.0
+                            let util = 0.36 + min(0.35, (bestOutfieldOppTime - mateTime) * 0.38) + progression * 1.12 + finalThirdBreakBonus
                             let charge = MathUtil.clamp((leadDist - 5.5) / 26.0, 0.25, 0.90)
                             throughBallOption = DecisionOption(
                                 utility: util,
