@@ -73,6 +73,19 @@ jobs:
           set -o pipefail
           swift run -c release VeloraBench --quick 2>&1 | tee bench-quick.log
 
+      - name: Publish benchmark results
+        if: always()
+        run: |
+          [ -f bench-replay.log ] || [ -f bench-quick.log ] || exit 0
+          cat bench-replay.log bench-quick.log 2>/dev/null | grep -vE "^\[[0-9]+/[0-9]+\]|Compiling|Build|Fetching|Planning|warning:" | tail -48 > bench.txt
+          { echo "## VeloraBench results"; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Also as notices (public on public repos), 8 lines each, max 6
+          split -l 8 bench.txt benchpart_
+          n=0; for f in benchpart_*; do n=$((n+1)); [ $n -le 6 ] || break
+            msg="$(sed -e 's/%/%25/g' -e 's/\r//g' "$f" | awk 'BEGIN{ORS="%0A"}{print}')"
+            echo "::notice title=bench $n::$msg"
+          done
+
       - name: Summarize errors
         if: failure()
         run: |
