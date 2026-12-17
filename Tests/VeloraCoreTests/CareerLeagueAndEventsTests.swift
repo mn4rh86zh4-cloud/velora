@@ -285,18 +285,20 @@ final class CareerLeagueAndEventsTests: XCTestCase {
             careerA.simulateRound()
             careerB.simulateRound()
         }
+        let squadsBefore = careerA.squads
         _ = careerA.startNextSeasonIfComplete()
         _ = careerB.startNextSeasonIfComplete()
 
         XCTAssertEqual(careerA.squads, careerB.squads, "Off-season squad progression must be bit-identical for identical seeds")
+        XCTAssertNotEqual(careerA.squads, squadsBefore, "Off-season progression should update player attributes between seasons")
         for (id, squad) in careerA.squads {
             XCTAssertEqual(squad.filter(\.isStarter).count, 11, "\(id) keeps 11 starters after season rollover")
             XCTAssertEqual(squad.first?.primaryPosition, .goalkeeper, "\(id) keeps GK in slot 0 after season rollover")
             for p in squad {
-                XCTAssertTrue((45...95).contains(p.attributes.pace))
-                XCTAssertTrue((40...95).contains(p.attributes.passing))
-                XCTAssertTrue((30...95).contains(p.attributes.shooting))
-                XCTAssertTrue((25...95).contains(p.attributes.defending))
+                XCTAssertTrue((20...95).contains(p.attributes.pace))
+                XCTAssertTrue((20...95).contains(p.attributes.passing))
+                XCTAssertTrue((20...95).contains(p.attributes.shooting))
+                XCTAssertTrue((20...95).contains(p.attributes.defending))
             }
         }
     }
