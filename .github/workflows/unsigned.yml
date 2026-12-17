@@ -313,6 +313,18 @@ jobs:
             exit 1
           fi
 
+      - name: Screenshot the goal close-up and replay cameras
+        run: |
+          xcrun simctl launch --terminate-running-process             --stdout="$PWD/shots/app-goalcam.out" --stderr="$PWD/shots/app-goalcam.err"             "$UDID" "$BUNDLE_ID" -VeloraAutoStart fullMatch -VeloraGoalCameraAt 5
+          sleep 7.4
+          xcrun simctl io "$UDID" screenshot shots/07-goal-closeup.png
+          sleep 2.4
+          xcrun simctl io "$UDID" screenshot shots/08-goal-replay.png
+          if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
+            echo "::error title=goalcam::Velora crashed during the goal camera sequence"
+            exit 1
+          fi
+
       - name: Screenshot the career, transfer market and events screens
         run: |
           n=4
@@ -331,7 +343,7 @@ jobs:
         if: always()
         run: |
           {
-            grep -h "VELORA_" shots/app-home.out shots/app-match.out shots/app-career.out shots/app-transfers.out shots/app-events.out 2>/dev/null
+            grep -h "VELORA_" shots/app-home.out shots/app-match.out shots/app-goalcam.out shots/app-career.out shots/app-transfers.out shots/app-events.out 2>/dev/null
             echo "--- stderr (tail)"
             tail -n 6 shots/app-match.err shots/app-home.err 2>/dev/null
           } | head -40 > launch.txt || true

@@ -167,6 +167,20 @@ public final class VeloraMainViewController: UIViewController {
             guard let self = self else { return }
             self.startMatchSession(mode: mode, homeClub: self.clubs[0], awayClub: self.clubs[1])
             print("VELORA_AUTOSTART mode=\(mode.identifierString)")
+            // CI probe: run the goal close-up and replay cameras on whoever touched the ball last
+            if let camIndex = args.firstIndex(of: "-VeloraGoalCameraAt"), camIndex + 1 < args.count,
+               let at = Double(args[camIndex + 1]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                    self?.renderer?.camera.triggerGoalCelebrationAndReplay()
+                    for delay in [0.5, 2.6] { // during the close-up, then during the replay
+                        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                            guard let cam = self?.renderer?.camera else { return }
+                            print(String(format: "VELORA_GOALCAM t=+%.1fs eye=(%.1f,%.1f,%.1f) mode=%@",
+                                         delay, cam.eyePosition.x, cam.eyePosition.y, cam.eyePosition.z, "\(cam.mode)"))
+                        }
+                    }
+                }
+            }
             for second in [3.0, 6.0, 9.0, 12.0] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + second) { [weak self] in
                     guard let engine = self?.matchEngine else { print("VELORA_HEARTBEAT no-engine"); return }

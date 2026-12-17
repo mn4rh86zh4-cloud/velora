@@ -584,9 +584,13 @@ public enum VeloraStadiumMeshBuilder {
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 4, roofZ), maxP: SIMD3(hx + 18, hy + 20, roofZ + 0.8), color: darkRoof)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 3.7, roofZ - 0.15), maxP: SIMD3(hx + 18, hy + 4.1, roofZ + 0.35), color: copperTrim)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 4.1, roofZ - 0.22), maxP: SIMD3(hx + 18, hy + 4.6, roofZ - 0.12), color: roofLight)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 20, roofZ), maxP: SIMD3(hx + 18, -hy - 4, roofZ + 0.8), color: darkRoof)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.1, roofZ - 0.15), maxP: SIMD3(hx + 18, -hy - 3.7, roofZ + 0.35), color: copperTrim)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.6, roofZ - 0.22), maxP: SIMD3(hx + 18, -hy - 4.1, roofZ - 0.12), color: roofLight)
+        // The main (south) stand roof sits above the broadcast camera, which rides between 17.8 and 21.7 m and moves
+        // back over this stand when play is near the near touchline. At 15.2 m it hid the ball and most of the
+        // screen whenever play was in the near third of the pitch.
+        let southRoofZ: Float = 23.0
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 20, southRoofZ), maxP: SIMD3(hx + 18, -hy - 4, southRoofZ + 0.8), color: darkRoof)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.1, southRoofZ - 0.15), maxP: SIMD3(hx + 18, -hy - 3.7, southRoofZ + 0.35), color: copperTrim)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.6, southRoofZ - 0.22), maxP: SIMD3(hx + 18, -hy - 4.1, southRoofZ - 0.12), color: roofLight)
 
         // 4 corner floodlight masts with LED banks
         for sx: Float in [-1.0, 1.0] {
