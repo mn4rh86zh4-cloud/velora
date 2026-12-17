@@ -88,6 +88,7 @@ public enum AthleteTacticalRole: String, Sendable, Codable, Equatable {
     case overlapRunner          // Wide overlapping fullback/winger
     case channelRunner          // Curved forward run testing defensive line without drifting offside
     case zonalShapeHolder       // Formation block anchor
+    case looseBallRecoverer     // Nearest teammate collecting a slow loose ball nobody controls
 }
 
 public struct RoleAssignmentEntry: Sendable, Codable, Equatable {
@@ -142,6 +143,9 @@ public struct TeamAIController: Sendable, Codable, Equatable {
     public var roleMemory: [Int: RoleAssignmentEntry]
     public var patternTracker: OpponentPatternTracker
     public var onBallDecisionCooldown: Float
+    /// Athlete currently driven by a human on this team (set by the engine each tick). The AI never gives this athlete
+    /// a role that someone else depends on, because an idle human would otherwise freeze play.
+    public var humanCursorIndex: Int? = nil
 
     public init(teamIndex: Int, difficulty: AIDifficulty) {
         self.teamIndex = teamIndex
@@ -267,9 +271,21 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 .filter { $0.position.y < ballXY.y }
                 .min { supportScore($0, .triangleSupportRight) < supportScore($1, .triangleSupportRight) }?.index
 
+            // Loose ball: we touched it last but none of us is on it (it stopped, or an opponent stands next to it
+            // without touching it). The nearest AI-driven outfielder goes to collect it; otherwise both teams can
+            // wait for each other forever.
+            let recovererID: Int? = ballIsLooseForUs(observed) ? nearestAIOutfielder(
+                to: ballXY, in: myOutfielders, stickyRole: .looseBallRecoverer, stickyBonus: 1.5
+            ) : nil
+
             for p in myOutfielders {
                 if p.index == observed.carrierAthleteIndex {
                     roleMemory[p.index] = RoleAssignmentEntry(role: .ballCarrier, assignedAtTick: tick, targetPosition: p.position)
+                    continue
+                }
+                if p.index == recovererID {
+                    let lead = observed.ballVelocity.xy * 0.35
+                    roleMemory[p.index] = RoleAssignmentEntry(role: .looseBallRecoverer, assignedAtTick: tick, targetPosition: ballXY + lead)
                     continue
                 }
 
@@ -389,7 +405,17 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                     case .elite:   cushionDist = 0.65
                     case .master:  cushionDist = 0.55
                     }
-                    let pressPoint = ballXY + toOwnGoal * cushionDist
+                    // A loose slow ball is contested directly; a carrier standing still is closed down to tackle range
+                    // (otherwise a passive cushion can wait forever next to an idle dribbler).
+                    let ballSpeed = observed.ballVelocity.xy.length
+                    let pressPoint: Vec2
+                    if ballIsLooseForUs(observed) {
+                        pressPoint = ballXY + observed.ballVelocity.xy * 0.35
+                    } else if ballSpeed < 1.0 {
+                        pressPoint = ballXY + toOwnGoal * min(cushionDist, 0.7)
+                    } else {
+                        pressPoint = ballXY + toOwnGoal * cushionDist
+                    }
                     let assignedTick = (roleMemory[p.index]?.role == .primaryPresser) ? (roleMemory[p.index]?.assignedAtTick ?? tick) : tick
                     roleMemory[p.index] = RoleAssignmentEntry(role: .primaryPresser, assignedAtTick: assignedTick, targetPosition: pressPoint)
                 } else if p.index == screenerID, let threat = primaryThreatReceiver {
@@ -426,6 +452,27 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         )
     }
 
+    /// True when the ball is slow and on the ground and no athlete of this team is controlling it.
+    private func ballIsLooseForUs(_ observed: ObservedWorldSnapshot) -> Bool {
+        guard observed.ballVelocity.xy.length < 3.2, observed.ballPosition.z < 1.6 else { return false }
+        guard let carrier = observed.carrierAthleteIndex else { return true }
+        let carrierTeam = observed.athletes.first { $0.index == carrier }?.teamIndex
+        if carrierTeam == teamIndex { return carrier == humanCursorIndex && observed.possessionTeam != teamIndex }
+        return observed.possessionTeam == teamIndex
+    }
+
+    /// Nearest outfielder to `point` that the AI drives (never the human cursor), preferring last update's holder of
+    /// `stickyRole` by `stickyBonus` metres so the choice does not flicker between two equally close players.
+    private func nearestAIOutfielder(to point: Vec2, in outfielders: [ObservedAthleteSnapshot],
+                                     stickyRole: AthleteTacticalRole, stickyBonus: Float) -> Int? {
+        func score(_ p: ObservedAthleteSnapshot) -> Float {
+            p.position.distance(to: point) - (roleMemory[p.index]?.role == stickyRole ? stickyBonus : 0)
+        }
+        return outfielders
+            .filter { $0.index != humanCursorIndex }
+            .min { score($0) < score($1) }?.index
+    }
+
     /// Pushes apart any two off-ball teammates whose role targets are closer than `minimumGap`, so players never
     /// stack on the same spot. The ball carrier and the primary presser keep their exact targets. Deterministic:
     /// iterates in index order and breaks exact ties along +/-Y by index.
@@ -433,7 +480,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         let minimumGap: Float = 4.0
         let movable = teammateIndices.sorted().filter { idx in
             guard idx != carrierIndex, let entry = roleMemory[idx] else { return false }
-            return entry.role != .ballCarrier && entry.role != .primaryPresser
+            return entry.role != .ballCarrier && entry.role != .primaryPresser && entry.role != .looseBallRecoverer
         }
         guard movable.count >= 2 else { return }
 
@@ -524,7 +571,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         let dir = delta / dist
         let mag = MathUtil.clamp(dist / 2.8, 0.22, 1.0)
         var shouldSprint = dist > 5.5 && athlete.stamina > 0.28
-        if role == .overlapRunner || role == .channelRunner || teamState == .transition {
+        if role == .overlapRunner || role == .channelRunner || role == .looseBallRecoverer || teamState == .transition {
             shouldSprint = dist > 2.2 && athlete.stamina > 0.22
         }
 
@@ -573,6 +620,19 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         let teammates = observed.athletes.filter { $0.teamIndex == teamIndex && $0.index != carrier.index && !$0.isSentOff }
 
         let nearestDefDist = opponents.map { $0.position.distance(to: carrier.position.xy) }.min() ?? 20.0
+
+        // Within carrier range but not touching a ball that has stopped: step onto it first instead of running off
+        // toward goal and leaving it behind.
+        let toBall = observed.ballPosition.xy - carrier.position.xy
+        if toBall.length > 0.75 && observed.ballVelocity.xy.length < 1.0 {
+            return PlayerInputState(
+                moveStick: toBall.normalized * MathUtil.clamp(toBall.length / 1.5, 0.45, 1.0),
+                isSprinting: false,
+                isContaining: false,
+                isShielding: false,
+                triggeredActions: []
+            )
+        }
 
         // Build candidate decision pool and cap strictly to `difficulty.candidateOptionCount`!
         struct DecisionOption {

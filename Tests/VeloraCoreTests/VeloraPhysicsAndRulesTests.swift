@@ -322,6 +322,45 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
 
     // MARK: - 7. Physically Blocked Passes & Order-Independent Simultaneous Contacts
 
+    /// Regression: the away team touched the ball last, then it stopped 1.2 m from the idle human-controlled home
+    /// player (inside carrier range, outside touch range). Nobody went for it and the match froze. The team in
+    /// possession must now send its nearest AI player to collect the loose ball.
+    func testIdleHumanNextToLooseBallDoesNotStallPlay() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let skills = try VeloraDataRepository.loadSkillMoves()
+        let engine = MatchEngine(mode: .fullMatch11v11, homeClub: clubs[0], awayClub: clubs[1], skillMoves: skills, humanControlledTeams: [0])
+        engine.phase = .openPlay
+        engine.pendingRestart = nil
+        for i in engine.athletes.indices {
+            let slot = Float(i % 11)
+            if engine.athletes[i].teamIndex == 0 {
+                engine.athletes[i].position = Vec3(-30.0 + slot * 2.0, slot * 3.0 - 15.0, 0)
+            } else {
+                engine.athletes[i].position = Vec3(24.0 + slot * 1.5, slot * 3.0 - 15.0, 0)
+            }
+        }
+        engine.athletes[0].position = Vec3(-50.0, 0, 0)
+        engine.athletes[11].position = Vec3(50.0, 0, 0)
+        engine.athletes[10].position = Vec3(12.3, -3.5, 0)      // idle human cursor, 1.2 m from the ball
+        engine.controlledAthleteIndex[0] = 10
+        engine.ball.reset(at: Vec3(13.5, -3.5, BallState.radius), velocity: .zero)
+        engine.ball.lastTouchAthleteIndex = 15
+        engine.ball.lastTouchTeamIndex = 1
+        engine.ball.lastTouchTick = 0
+        engine.possessionTeamIndex = 1
+
+        let start = engine.ball.position.xy
+        var touchedBy: Int? = nil
+        for t in 1...420 {
+            engine.stepFixedTick(tick: t, humanInputsByTeam: [0: .neutral])
+            if engine.ball.lastTouchTick > 0 { touchedBy = engine.ball.lastTouchAthleteIndex; break }
+        }
+        XCTAssertNotNil(touchedBy, "Someone must collect a loose ball within 7 s; ball stayed at \(engine.ball.position) (started \(start))")
+        if let idx = touchedBy {
+            XCTAssertEqual(engine.athletes[idx].teamIndex, 1, "The team in possession should be the one recovering it")
+        }
+    }
+
     func testPhysicallyBlockedPassAndSimultaneousStrikeOrderIndependence() {
         // Defender shin capsule directly in ground pass corridor at x = 5.0m
         let blockerShins = [

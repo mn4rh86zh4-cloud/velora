@@ -767,6 +767,8 @@ public final class MatchEngine: @unchecked Sendable {
             (Float(halfNumber - 1) * halfDurationRealSeconds + elapsedMatchSeconds) / max(1.0, 2.0 * halfDurationRealSeconds),
             0, 1
         )
+        homeAI.humanCursorIndex = humanControlledTeams.contains(0) ? controlledAthleteIndex[0] : nil
+        awayAI.humanCursorIndex = humanControlledTeams.contains(1) ? controlledAthleteIndex[1] : nil
         if let homeObs = observationBuffer.delayedSnapshot(delayTicks: homeAI.difficulty.observationDelayTicks) {
             let effHomeTac = homeAI.effectiveTactics(base: homeTactics, myGoals: stats[0].goals, oppGoals: stats[1].goals, matchProgressNormalized: matchNorm)
             homeAI.updateTacticalStateAndRoles(dt: dt, tick: tick, observed: homeObs, tactics: effHomeTac, attackSignX: attackSignX(forTeam: 0), pitch: pitch)
