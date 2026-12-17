@@ -455,8 +455,9 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         return max(150, Int((raw / 50.0).rounded()) * 50)
     }
 
-    /// Players other clubs will sell this round: their best squad members beyond what they need, plus a rotating
-    /// pick of others. Deterministic for a given season and round.
+    /// Players other clubs will sell this round: a few headline stars, then a rotating pick in which at least half of
+    /// the list is within the current budget. Affordable players come first (best first), then the rest by fee.
+    /// Deterministic for a given season, round and budget.
     public func transferMarket(limit: Int = 12) -> [TransferListing] {
         var listings: [TransferListing] = []
         for (id, squad) in squads where id != clubID && squad.count > Self.minimumSquadSize {
@@ -475,10 +476,24 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
             .sorted { $0.player.attributes.overall(for: $0.player.primaryPosition) > $1.player.attributes.overall(for: $1.player.primaryPosition) }
             .prefix(limit / 3)
         var result: [TransferListing] = Array(stars)
+        // Make sure the user can actually buy someone: fill up to half the list with affordable players first
+        let affordableTarget = max(1, limit / 2)
+        for l in shuffled where l.fee <= budget
+            && result.filter({ $0.fee <= budget }).count < affordableTarget
+            && result.count < limit
+            && !result.contains(where: { $0.id == l.id }) {
+            result.append(l)
+        }
         for l in shuffled where result.count < limit && !result.contains(where: { $0.id == l.id }) {
             result.append(l)
         }
-        return result.sorted { $0.fee > $1.fee }
+        func overall(_ l: TransferListing) -> Int { l.player.attributes.overall(for: l.player.primaryPosition) }
+        return result.sorted { a, b in
+            let aFits = a.fee <= budget, bFits = b.fee <= budget
+            if aFits != bFits { return aFits }
+            if aFits { return overall(a) != overall(b) ? overall(a) > overall(b) : a.fee > b.fee }
+            return a.fee != b.fee ? a.fee < b.fee : a.id < b.id
+        }
     }
 
     public mutating func buy(playerID: String) throws {

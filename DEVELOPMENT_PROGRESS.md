@@ -11,8 +11,8 @@
 
 ### Phase 1: Core Architecture, Data Catalogs & Eight Fictional Clubs — COMPLETED
 - [x] Implemented cross-platform `VeloraMath.swift` (`Vec2`, `Vec3`, `Quat`, `Mat4`, `Capsule3D`, Ericson segment-segment closest points, `DeterministicRNG` SplitMix64).
-- [x] Authored `VeloraModels.swift` + `KitContrastChecker` perceptual WCAG/CIE kit clash resolver across all 56 club pairings.
-- [x] Authored editable `Resources/Data/skill_moves.json` (8 directional moves mirrored by preferred foot), `Resources/Data/clubs_and_rosters.json` (8 original clubs × 18 players = 144 athletes), and `Resources/Data/localization.json` (`en`, `fr`, `ar` RTL).
+- [x] Authored `VeloraModels.swift` + `KitContrastChecker` perceptual WCAG/CIE kit clash resolver across all 240 club pairings (16 clubs).
+- [x] Authored editable `Resources/Data/skill_moves.json` (8 directional moves mirrored by preferred foot), `Resources/Data/clubs_and_rosters.json` (16 original clubs × 18 players = 288 athletes; 8 added in Phase 10), and `Resources/Data/localization.json` (`en`, `fr`, `ar` RTL).
 
 ### Phase 2: 60 Hz Ball Aerodynamics, Swept Collisions, Locomotion & Analytical Leg IK — COMPLETED
 - [x] Implemented `BallPhysics.swift` (`R = 0.11 m`, `m = 0.43 kg`, `g = 9.81 m/s²`, RK2 aerodynamic drag + Magnus lift, air & turf spin decay, slip-to-roll friction torque, swept CCD against 6 goalpost/crossbar capsules & moving limbs, order-independent simultaneous contact resolution, and `9 × 6` `NetPatchSimulator`).
@@ -36,3 +36,16 @@
 ### Phase 7 & 8: `Velora.xcodeproj`, GitHub Actions CI, Documentation & Source ZIP — COMPLETED
 - [x] Generated and validated root `Velora.xcodeproj`, shared scheme `Velora`, `Resources/Info.plist`, `Resources/Assets.xcassets` (`1024×1024` AppIcon + 8 club badges), and `.github/workflows/unsigned.yml`.
 - [x] Authored `ASSETS.md` (with explicit procedural character stand-in flag), `PERFORMANCE_AND_TESTING_REPORT.md`, `README.md` (including Arabic setup & signing guide), and packaged `Velora-source.zip`.
+
+### Phase 9: CI on macOS, Simulator Launch Test & Gameplay Fixes — COMPLETED
+- [x] GitHub Actions runs `swift test` + VeloraBench (results published as run notices), builds the unsigned arm64 IPA, and launches the app in the iOS Simulator (auto-started 11v11 match with heartbeat output, screenshots pushed to the `ci-screenshots` branch).
+- [x] Fixed matches freezing beside an idle human player (loose-ball recoverer, closing down a stationary carrier), players stacking (triangle support + 4 m spacing), offside test setup; regression tests for each.
+
+### Phase 10: Visual Upgrade, Content & Engine Correctness — COMPLETED
+- [x] Players: dome-capped rounded limbs/head, procedural faces with subsurface skin, 8 hairstyles, stubble/beards; thin collar trim. Stadium: animated seated crowd with arms and scarves, club-colour seat rows, animated LED boards, lit roof edges, dugouts, corner flags; 4× MSAA.
+- [x] `CareerLeagueAndEvents.swift`: circle-method league calendar, table and top scorers; Manager Career (budget, board target, morale, transfer market, seasons with prize money); 8 offline Event challenges started mid-match via `MatchEngine.applyScenarioStart`; Career / Transfers / Events screens in EN/FR/AR.
+- [x] 8 new original clubs (names, kits, badges colours and 144 generated players checked against a real-surname blocklist); kit clash resolution verified for all 240 pairings.
+- [x] Engine: kickoffs after goals and at half-time no longer revive sent-off players, undo substitutions or refill stamina; starters are placed in the slot that fits their position; cup and league ties drawn away now give the user the touch-controlled side (previously the user steered the opponent).
+- [x] Renderer: the quality governor now measures CPU + GPU frame cost; it previously read the vsync interval (always ~16.7 ms) and kept lowering crowd, shadows and resolution on every device.
+- [x] AI: passes lead the receiver by travel time, safe outlets under pressure, final-third drive; pass completion 59–65% -> 62–66% in the paired benchmark.
+

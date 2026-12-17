@@ -1404,8 +1404,15 @@ public final class VeloraMainViewController: UIViewController {
         appendLine(col("#", 3) + col(txt("career.table"), 17) + col("P", 3, right: true) + col("W", 3, right: true)
                    + col("D", 3, right: true) + col("L", 3, right: true) + col("GD", 5, right: true) + col("PTS", 5, right: true),
                    color: VeloraTheme.burnishedCopper, bold: true)
+        // Long club names are shortened the way printed tables do it, so the columns stay aligned
+        func tableName(_ full: String) -> String {
+            guard full.count > 17 else { return full }
+            return full.replacingOccurrences(of: " Athletic", with: " Ath.")
+                .replacingOccurrences(of: " United", with: " Utd")
+                .replacingOccurrences(of: " Rovers", with: " Rov.")
+        }
         for (i, row) in season.table().enumerated() {
-            let name = baseClub(row.clubID)?.name ?? row.clubID
+            let name = tableName(baseClub(row.clubID)?.name ?? row.clubID)
             let gd = row.goalDifference > 0 ? "+\(row.goalDifference)" : "\(row.goalDifference)"
             let isUser = row.clubID == career.clubID
             appendLine(col("\(i + 1)", 3) + col(name, 17) + col("\(row.played)", 3, right: true) + col("\(row.won)", 3, right: true)
@@ -1763,7 +1770,7 @@ public final class VeloraMainViewController: UIViewController {
             let text = localizedChallenge(challenge)
             let done = eventProgress.isCompleted(challenge.id)
             let label = UILabel()
-            label.numberOfLines = 2
+            label.numberOfLines = 0 // French and Arabic briefs can need a third line
             let attributed = NSMutableAttributedString(
                 string: "\(done ? "✓ " : "")\(text.title)  \(String(repeating: "★", count: challenge.rewardStars))\n",
                 attributes: [.font: VeloraTheme.titleFont(size: 14, weight: .heavy),

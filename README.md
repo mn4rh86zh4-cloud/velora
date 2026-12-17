@@ -19,10 +19,16 @@
 - **Complete Progression & Modes**:
   - **First Playable 1v1 Slice** (diagonal pass -> cut inside -> curved finesse shot around keeper in `< 20 s`, Instant Reset, and Slow-Motion `0.5x / 0.25x` Debug Camera with 3D contact markers).
   - **Cushion Turn 3-Pass Drill**, **8 Skill Move Tutorials**, and **3v3 Tactical Scrimmage**.
-  - **Full 11v11 Quick Match & Eight-Club Knockout Cup** on a `105 × 68 m` pitch (`3 / 5 / 8 min`, two halves, stoppage time, up to 5 substitutions, continuous fatigue, full-ball goal-line technology inside frame, pass-release offside with involvement check, fouls, `3.0 s` referee advantage, yellow/red cards, throw-ins, corners, goal kicks, free kicks, penalties, and ABAB + sudden-death penalty shootouts).
-  - Checksummed `VeloraPersistenceManager` saving Cup progress after every match, handling app interruptions, and safely recovering from corrupted save files.
+  - **Full 11v11 Quick Match (friendlies) & Eight-Club Knockout Cup** on a `105 × 68 m` pitch (`3 / 5 / 8 min`, two halves, stoppage time, up to 5 substitutions, continuous fatigue, full-ball goal-line technology inside frame, pass-release offside with involvement check, fouls, `3.0 s` referee advantage, yellow/red cards, throw-ins, corners, goal kicks, free kicks, penalties, and ABAB + sudden-death penalty shootouts).
+  - **Manager Career**: pick any of the **16 original clubs** and run a league season (home-and-away for up to 10 clubs, a 15-round single round-robin for 16) with a live table, top scorers, form guide, board target set from your squad's strength rank, morale that lifts or drags simulated results, a **transfer market** (buy from AI clubs, sell to the club with room; squads 16–25, last keeper protected, two-tap confirm), prize money and title count rolling into the next season. Play each fixture or simulate the round.
+  - **Offline Events**: 8 scenario challenges (late comebacks, ten men, rain derby, clean sheet, hat-trick hunt, Master-level masterclass) that start the engine mid-match with the right score, clock, weather and red cards, rewarding stars once.
+  - **Lineups that respect positions**: starters are placed in the formation slot that fits them; kickoffs after goals and at half-time keep substitutes on, sent-off players off, and carry stamina and bookings (half-time restores 30%).
+  - Checksummed `VeloraPersistenceManager` saving Cup, Career and Event progress after every match, handling app interruptions, and safely recovering from corrupted save files.
 - **A12 Bionic 60 FPS Metal Renderer & Trilingual UX (`EN / FR / AR` RTL)**:
-  - Starts at `1280 × 592` internal 3D resolution with contrast-adaptive sharpening upscale to native Retina HUD, 3-tier distance LOD, 4-bone GPU vertex skinning, memoryless depth attachment, SDF pitch lines + analytical contact shadows, GPU-instanced stadium crowd, and optional `30 FPS` Battery Saver mode.
+  - Starts at `1280 × 592` internal 3D resolution with **4× MSAA** (memoryless tile storage) and contrast-adaptive sharpening upscale to native Retina HUD, 3-tier distance LOD, 4-bone GPU vertex skinning, SDF pitch lines + analytical contact shadows, and optional `30 FPS` Battery Saver mode.
+  - Players: dome-capped rounded limbs and head, procedural faces (eyes, brows, nose, lips, ears, subsurface skin), 8 hairstyles with strand shading, stubble and beards seeded per player.
+  - Stadium: GPU-instanced seated crowd with per-fan skin/hair variety, waving arms and scarves, club-colour seat rows, animated LED advertising boards, lit roof edges, dugouts and corner flags.
+  - Quality governor measures real CPU and GPU time per frame and only then trims crowd density, shadows and resolution, restoring them when there is headroom.
   - Deep Midnight Blue (`#0A1122`), Warm Ivory (`#F4EFE6`), and Burnished Copper (`#C87544`) UI opening on a live 3D floodlit player tightening a boot, with live formation preview in Squad & Tactics and full **Arabic RTL** menu layout.
 
 ---
@@ -31,13 +37,13 @@
 
 - `Velora.xcodeproj` — Root Xcode project (`Velora` shared scheme, `Velora.app` iOS 18.0+ `arm64` target, `VeloraTests` unit test target)
 - `Package.swift` — Swift Package manifest for platform-independent `VeloraCore`, `VeloraBench` CLI, and `VeloraCoreTests`
-- `Sources/VeloraCore/` — 60 Hz ball physics, swept CCD, leg IK, Cushion Turn, 8 skill moves, 11v11 laws, 5-level tactical AI, replay & persistence
+- `Sources/VeloraCore/` — 60 Hz ball physics, swept CCD, leg IK, Cushion Turn, 8 skill moves, 11v11 laws, 5-level tactical AI, replay & persistence, `CareerLeagueAndEvents.swift` (league calendar & table, manager career, transfers, event challenges, quick-result simulator)
 - `Sources/VeloraApp/` — MetalKit 3D renderer, procedural meshes & vector badges, broadcast/debug cameras, telemetry, spatial audio/haptics, touch controls & UIKit screens
 - `Sources/VeloraBench/` — CLI runner for multi-Hz replay verification and 30-paired-match AI empirical benchmarking
 - `Shaders/VeloraShaders.metal` — Metal vertex & fragment shaders
 - `Resources/` — `Info.plist`, `Assets.xcassets` (`1024×1024` Split-V AppIcon & club badges), `Data/{clubs_and_rosters,skill_moves,localization}.json`
-- `Tests/` — `VeloraCoreTests/VeloraPhysicsAndRulesTests.swift` & `Fixtures/diagonal_cut_finesse_replay.json`
-- `.github/workflows/unsigned.yml` — Automated macOS Xcode 16 CI workflow producing `Velora-unsigned.app.zip`, `Velora-unsigned.ipa`, and `SHA256SUMS.txt`
+- `Tests/` — `VeloraCoreTests/VeloraPhysicsAndRulesTests.swift`, `VeloraCoreTests/CareerLeagueAndEventsTests.swift` & `Fixtures/diagonal_cut_finesse_replay.json`
+- `.github/workflows/unsigned.yml` — Automated macOS Xcode 16 CI workflow: core tests + benchmark notices, `Velora-unsigned.app.zip`, `Velora-unsigned.ipa`, `SHA256SUMS.txt`, and a simulator launch test that screenshots Home, a live match, Career, Transfers and Events to the `ci-screenshots` branch
 
 ---
 

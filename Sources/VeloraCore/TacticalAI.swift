@@ -646,7 +646,10 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         var candidates: [DecisionOption] = []
 
         // Option A: Shoot (standard, finesse curler, or chip if keeper rushed out!)
-        if distToGoal < 25.5 {
+        // Good strikers look for goal from further out (up to ~27 m) and value a clear sight of goal more
+        let shootingNorm = Float(carrier.definition.attributes.shooting) / 100.0
+        let shotRange: Float = 23.0 + shootingNorm * 4.2
+        if distToGoal < shotRange {
             let oppKeeper = opponents.first(where: \.isGoalkeeper)
             let gkDistFromLine = oppKeeper.map { abs(oppGoal.x - $0.position.x) } ?? 2.0
             // Aim toward open corner away from observed goalkeeper Y
@@ -654,20 +657,28 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             let targetCornerY: Float = (gkY >= 0) ? -2.45 : 2.45
             let shotAim = (Vec2(oppGoal.x, targetCornerY) - carrier.position.xy).normalized
 
-            // Check if defender directly blocks immediate 3.5 m shot cone
-            let blockedImmediate = opponents.contains { opp in
+            // How squarely the nearest defender in the first 5 m stands in the shot's path: a body right on the line
+            // blocks it, one half a metre off only narrows the target
+            let laneOffset = opponents.compactMap { opp -> Float? in
                 let d = opp.position - carrier.position.xy
                 let proj = d.dot(shotAim)
-                guard proj > 0.3 && proj < min(5.0, distToGoal) else { return false }
-                let perp = abs(d.cross(shotAim))
-                return perp < 0.65
-            }
+                guard proj > 0.3 && proj < min(5.0, distToGoal) else { return nil }
+                return abs(d.cross(shotAim))
+            }.min() ?? 9.0
 
-            var shotUtility: Float = 0.58 + (25.5 - distToGoal) / 13.0
+            var shotUtility: Float = 0.58 + (25.5 - distToGoal) / 13.0 + (shootingNorm - 0.6) * 0.30
             if abs(carrier.position.y) < 13.5 && distToGoal < 19.5 {
                 shotUtility += 0.34 // Central penalty-box high-xG zone!
             }
-            if blockedImmediate { shotUtility -= 0.72 }
+            if laneOffset < 0.40 {
+                shotUtility -= 0.72
+            } else if laneOffset < 0.75 {
+                shotUtility -= 0.30
+            }
+            // Time and space to set the feet inside ~22 m is a chance in itself
+            if nearestDefDist > 2.6 && distToGoal < 22.0 && laneOffset >= 0.75 {
+                shotUtility += 0.12
+            }
 
             let action: PlayerActionTrigger
             if gkDistFromLine > 6.8 && distToGoal > 9.5 && distToGoal < 21.0 && difficulty != .academy {

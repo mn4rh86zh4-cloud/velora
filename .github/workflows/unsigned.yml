@@ -20,7 +20,10 @@ on:
   push:
     branches: [main, master]
     tags: ["v*"]
+    # Docs-only commits don't need a macOS build (tag pushes always build)
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
 
 permissions:
   contents: read

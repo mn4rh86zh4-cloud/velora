@@ -116,6 +116,20 @@ final class CareerLeagueAndEventsTests: XCTestCase {
         }
     }
 
+    func testTransferMarketAlwaysOffersAffordablePlayersFirst() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        for club in clubs {
+            let career = ManagerCareerState.start(clubID: club.id, clubs: clubs)
+            let market = career.transferMarket(limit: 14)
+            XCTAssertEqual(market.count, 14)
+            XCTAssertEqual(Set(market.map(\.id)).count, market.count, "No duplicate listings")
+            let affordable = market.filter { $0.fee <= career.budget }
+            XCTAssertGreaterThanOrEqual(affordable.count, 7, "\(club.id): half the market must be within the starting budget")
+            XCTAssertEqual(Array(market.prefix(affordable.count)).map(\.id), affordable.map(\.id), "Affordable players are listed first")
+            XCTAssertFalse(market.contains { $0.fromClubID == club.id }, "Never offered your own players")
+        }
+    }
+
     func testCareerStateSurvivesSaveAndLoad() throws {
         let clubs = try VeloraDataRepository.loadClubs()
         var career = ManagerCareerState.start(clubID: clubs[1].id, clubs: clubs)
