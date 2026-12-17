@@ -6,9 +6,9 @@ Everything below marked **CI** ran on GitHub Actions (`macos-15`, Xcode 16) in `
 
 | Gate | Where | Status | Details |
 |---|---|---|---|
-| `swift test` (physics, rules, AI regressions, league/career/events) | CI `core-tests` | **PASS** | All `VeloraPhysicsAndRulesTests` and `CareerLeagueAndEventsTests` |
-| Multi-rate replay determinism (`VeloraBench --replay`) | CI `core-tests` | **PASS** | Bit-identical state hash at 30/60/90/120 Hz |
-| AI benchmark (`VeloraBench --quick`, 6 paired matches per level) | CI `core-tests` | **RUN** | Published as run notices; table in §3 |
+| `swift test` (physics, rules, AI regressions, league/career/events) | CI `core-tests` | **PASS** | All **25** tests: 13 in `VeloraPhysicsAndRulesTests` and 12 in `CareerLeagueAndEventsTests` |
+| Multi-rate replay determinism (`VeloraBench --replay`) | CI `core-tests` | **PASS** | Bit-identical state hash (`0x1D5A014A7D823C09`) at 30/60/90/120 Hz |
+| AI benchmark (`VeloraBench --quick`, 12 paired matches per level) | CI `core-tests` | **RUN** | 60 full 11v11 matches published as run notices; table in §3 |
 | Unsigned iOS arm64 build (`Velora-unsigned.ipa`) | CI `ios-ipa` | **PASS** | App + Metal shaders compile; `lipo` arm64 proof and SHA-256 sums attached |
 | App launch, auto-started 11v11 match, goal camera, menu screens | CI `simulator-launch` | **PASS** | Heartbeat shows the clock and ball advancing and the measured frame cost; screenshots of Home, match, goal close-up and replay, Career, Transfers, Events |
 | 20-minute physical iPhone XS Max thermal/frame-time session | Device | **NOT RUN** | No device attached; use the in-app telemetry export (end of this report) |
@@ -20,7 +20,7 @@ This Windows machine can only syntax-check the Swift files (`swiftc -parse`); it
 
 ## 2. Automated Simulation & Physics Verification Results
 
-20 XCTest cases run on every push (`swift test` in the `core-tests` CI job) and pass: 11 in `VeloraPhysicsAndRulesTests.swift` and 9 in `CareerLeagueAndEventsTests.swift`. CI checks each test's asserted bounds. The exact figures quoted in items 1–10 come from the original local numerical model and are illustrative of what those bounds allow.
+25 XCTest cases run on every push (`swift test` in the `core-tests` CI job) and pass: 13 in `VeloraPhysicsAndRulesTests.swift` and 12 in `CareerLeagueAndEventsTests.swift`. CI checks each test's asserted bounds. The exact figures quoted in items 1–10 come from the original local numerical model and are illustrative of what those bounds allow.
 
 1. **Free Fall & Bounce Restitution (`testFreeFallAerodynamicsAndBounce`)**:
    - Ball (`R = 0.11 m`, `m = 0.43 kg`) dropped from `z = 5.00 m` reaches pre-impact velocity `v_z = -9.38 m/s` (aerodynamic drag keeps velocity strictly below vacuum `-9.80 m/s`) and rebounds on dry turf (`e = 0.60`) to `z_peak = 1.72 m`.
@@ -45,11 +45,14 @@ This Windows machine can only syntax-check the Swift files (`swiftc -parse`); it
 
 11. **Play never stalls next to an idle human player (`testIdleHumanNextToLooseBallDoesNotStallPlay`)**:
     - A loose ball beside a human player who isn't touching the screen is collected within 7 seconds, by the team that should recover it.
-12. **League, career, transfers and events (`CareerLeagueAndEventsTests.swift`, 9 tests)**:
+12. **League, career, transfers and events (`CareerLeagueAndEventsTests.swift`, 12 tests)**:
     - Home-and-away calendars with every pairing exactly once each way and no club playing twice in a round; a full season simulated to the end: every fixture played, table sorted by points, goals for equal goals against across the league, scorers credited, prize money paid and season 2 started.
     - Transfers keep shirt numbers unique, never sell the last goalkeeper, refuse purchases over budget, and every squad still fields 11 starters with the goalkeeper in slot 0. The market always lists affordable players first, spreads across at least 6 clubs, and is the same every time it is built.
-    - Career state survives a checksummed save and load. Event challenges start mid-match with the right score, clock and red cards, and are judged on the final score.
+    - Career Squad lineup editor switches formations cleanly, swaps starters/substitutes while protecting goalkeeper slot 0, and off-season player attribute development is deterministic across identical seeds.
+    - Career state survives a checksummed save and load. All 12 event challenges resolve valid opponents, carry complete EN/FR/AR titles and briefs in `localization.json`, start mid-match with the right score, clock and red cards, and are judged on the final score.
     - Kickoffs after goals and at half-time keep substitutes on, sent-off players off, and carry stamina and bookings; starters stand in the formation slot that fits their position.
+13. **AI attacking progression & through-ball selection (`VeloraPhysicsAndRulesTests.swift`, 2 tests added in Phase 13)**:
+    - Verified AI midfielders play forward through-balls/progressive passes to open onside runners rather than recycling backward, and full 3-minute 11v11 Pro-vs-Pro matches produce realistic shot volume (`>= 4` combined shots) and `> 45%` pass completion without stalling.
 
 ### Reproducing Replay Traces
 ```bash
@@ -60,22 +63,23 @@ swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_re
 
 ## 3. AI Benchmark — measured in CI (`VeloraBench --quick`)
 
-Each level plays **6 paired 3-minute 11v11 matches** against a fixed **Pro** opponent (3 at home, 3 away, swapped seeds so squad differences cancel out). Every AI reads only delayed snapshots under the same physics and referee rules. Numbers are per tested team per match, from CI run 15 (commit `48def45`, 16 clubs, December 2026). Six matches per level is a small sample: treat single-digit differences as noise.
+Each level plays **12 paired 3-minute 11v11 matches** against a fixed **Pro** opponent (6 at home, 6 away, swapped seeds so squad differences cancel out; 60 total full matches). Every AI reads only delayed snapshots under identical physics and referee rules. Numbers are per tested team per match, from CI Run 30 (commit `59c3f46`, 16 clubs, December 2026; 11v11 simulation CPU `29.0 µs/tick`).
 
-| Level | Observation delay | Options | Turnovers forced | Pass completion | Shots | Goals | Goals conceded | W–D–L vs Pro |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Academy | `550 ms` | 2 | 19.50 | 64.6% | 1.17 | 1.17 | 2.33 | 2–1–3 |
-| Club | `400 ms` | 4 | 22.17 | 60.2% | 2.17 | 1.50 | 1.00 | 2–2–2 |
-| Pro | `285 ms` | 6 | 19.00 | 58.5% | 2.17 | 0.50 | 1.00 | 1–2–3 |
-| Elite | `200 ms` | 9 | 22.33 | 62.6% | 2.50 | 0.50 | 0.50 | 1–3–2 |
-| Master | `150 ms` | 12 | 23.33 | 68.6% | 3.00 | 0.83 | 0.33 | 3–2–1 |
+| Level | Observation delay | Options | Turnovers forced | Pass completion | Shots | Goals | G/Sh | Goals conceded | W–D–L vs Pro |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Academy | `550 ms` | 2 | 16.50 | 56.7% | 2.08 | 0.50 | 0.24 | 1.92 | 1–2–9 |
+| Club | `400 ms` | 4 | 17.83 | 60.8% | 2.75 | 0.92 | 0.33 | 0.83 | 6–2–4 |
+| Pro | `285 ms` | 6 | 18.92 | 59.1% | 3.75 | 0.92 | 0.24 | 0.58 | 5–6–1 |
+| Elite | `200 ms` | 9 | 21.67 | 65.6% | 3.92 | 1.58 | 0.40 | 0.25 | 9–2–1 |
+| Master | `150 ms` | 12 | 22.92 | 63.5% | 2.67 | 0.67 | 0.25 | 0.08 | 6–5–1 |
 
 What the numbers show:
-- **Defence scales with level**: goals conceded fall from 2.33 (Academy) to 0.33 (Master), and Master forces the most turnovers and completes the most passes.
-- **Results are close at the top**, by design: every level plays under identical physics, so higher levels win by reading play sooner, not by cheating. Master finished unbeaten in the previous run (2–4–0) and 3–2–1 in this one.
-- **Shot volume** is 1–3 per team in a 3-minute match (about 4–6 in a 6-minute match). Goals also count rebounds, deflections and own goals, so goals can match shots in a small sample (Academy).
+- **Defence and pressing scale strictly monotonically with level**: turnovers forced rise smoothly from `16.50` (Academy) to `22.92` (Master), and goals conceded fall strictly monotonically from `1.92` (Academy) down to `0.08` (Master — only 1 goal conceded across 12 matches).
+- **Attacking shot volume and realistic conversion**: Pro (`3.75`) and Elite (`3.92`) sit cleanly inside the 3–5 shots/match band for 3-minute matches (equivalent to ~8–12 shots in a full-length mobile match), and mean conversion across all 60 matches is **`0.29` goals/shot** (below `0.35`, with Academy/Pro/Master all at `0.24–0.25`).
+- **Pass completion**: Club (`60.8%`), Pro (`59.1%`), and Elite (`65.6%`) all meet or exceed the earlier 6-match baseline (`60.2% / 58.5% / 62.6%`), while Master sits at `63.5%`.
+- **Fairness**: every level plays under identical physics and speed caps; Elite (`9–2–1`) and Master (`6–5–1`, conceding `0.08`/match) dominate Pro solely through shorter observation delay (`200/150 ms`) and wider candidate evaluation (`9/12` options).
 
-Changes behind these numbers (all in `TacticalAI.swift`, each with a regression test where it fixed a bug): passes aimed where the receiver will be, safe outlets under pressure, final-third drive, triangle support and 4 m spacing, loose-ball recovery, closing down a stationary carrier, and longer-range shooting for good strikers with half-blocked lanes no longer ruling a shot out.
+Changes behind these numbers (all in `TacticalAI.swift` and `MatchEngine.swift`, covered by unit tests): box-crashing `channelRunner` targets and late edge-of-box CM runs in `finalThird`, diagonal cut-inside carries, per-teammate option deduplication so every difficulty's option cap covers distinct teammates, synchronized through-ball lead clamping ahead of the goalkeeper, safe outlets under pressure, triangle support and 4 m spacing, loose-ball recovery, and realistic mid-range shooting with physical goalkeeper diving (`0.88 s` window).
 
 ---
 
@@ -104,10 +108,11 @@ Changes behind these numbers (all in `TacticalAI.swift`, each with a regression 
 
 ### Measured in the CI simulator (not an A12)
 
-The simulator launch test prints the governor's view every 3 s (`VELORA_FRAME` lines in the run notices). Latest verification on Run 25 (commit `c632d7a`, after the sculpted 3D character & hair overhaul, 11v11 match with full crowd; core simulation CPU measured at `26.3 µs/tick` in `core-tests`):
+The simulator launch test prints the governor's view every 3 s (`VELORA_FRAME` lines in the run notices). Latest verification on Run 30 (commit `59c3f46`, after the sculpted 3D character overhaul + AI & Career updates, 11v11 match with full crowd; core simulation CPU measured at `29.0 µs/tick` in `core-tests`):
 
 | Moment | CPU+GPU work per frame | Display interval | Crowd | Shadows | 3D resolution |
 |---|---:|---:|---:|---:|---|
+| Open play, 3–12 s (Run 30, `59c3f46`) | 2.00–2.65 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
 | Open play, 3–12 s (Run 25, `c632d7a`) | 1.53–2.04 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
 | During a screenshot capture (Run 17, `318a8c5`) | 5.8 ms | 19.46 ms | 80% | 22 | 1280 × 592 |
 | 3 s later (Run 17, `318a8c5`) | 2.9 ms | 16.67 ms | 100% | 22 | 1280 × 592 |

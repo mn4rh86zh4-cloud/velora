@@ -63,4 +63,18 @@
 - [x] Reduced high/medium-detail per-athlete triangle budget while improving silhouette fidelity: **LOD 0** `8,080 -> 5,800` tris (`-28.2%`), **LOD 1** `3,408 -> 2,660` tris (`-21.9%`), **LOD 2** `1,092 -> 1,306` tris (`+19.6%`).
 - [x] Verified in GitHub Actions Run #25 (commit `c632d7a`): all 3 jobs (`core-tests`, `ios-ipa`, `simulator-launch`) passed; rotated `ci-screenshots` (`aa65455`) confirmed clean close-up face/jaw/hair/shoulder proportions (`07-goal-closeup.png`), kneeling Home silhouette (`01-home.png`), and shimmer-free broadcast play (`02-match-6s.png`), with simulator frame work measured at `1.53–2.04 ms` at full quality (`1280 × 592`, 100% crowd, 22 shadows).
 
+### Phase 13: AI Attacking Volume, Career Squad Depth, 12 Localized Events & CI Safeguard — COMPLETED
+- [x] **AI Attacking Volume & Passing Sync (`TacticalAI.swift`, `MatchEngine.swift`)**:
+  - Added box-crashing `channelRunner` targets (far-side winger back-post runs, central striker channel runs, late edge-of-box CM arrival in `finalThird`), diagonal cut-inside progressive carrying, per-teammate option deduplication so every difficulty's `candidateOptionCount` (`2/4/6/9/12`) evaluates distinct teammates, and synchronized through-ball lead clamping in `MatchEngine.selectAssistedPassAim` + `TacticalAI` so leads stay ahead of the goalkeeper.
+  - Raised `VeloraBench --quick` sample size from `6` to **`12` paired matches per difficulty** (`60` matches total) and added a `G/Sh` conversion column.
+  - Verified in CI Run #30 (`59c3f46`): strictly monotonic turnovers forced (`16.50 -> 22.92`), strictly monotonic goals conceded (`1.92 -> 0.83 -> 0.58 -> 0.25 -> 0.08`), higher attacking shot volume (`2.08–3.92` per 3-minute match), mean `G/Sh = 0.29` (well below `0.35`), and pass completion `56.7%–65.6%` (`29.0 µs/tick` 11v11 CPU cost; bit-exact replay hash `0x1D5A014A7D823C09`).
+- [x] **Career Squad Lineup Editor & Off-Season Progression (`CareerLeagueAndEvents.swift`, `VeloraMainViewController.swift`)**:
+  - Added `setUserFormation(_:)` and `swapUserSquadPlayers(playerAID:playerBID:)` (protecting GK slot 0), preserved user-chosen Career lineups when launching fixtures, and added a **Career Squad** modal (`SQUAD` button in Career Hub) to switch formations and swap starters/subs.
+  - Added deterministic between-season player attribute progression across all 16 clubs in `startNextSeasonIfComplete()`.
+- [x] **12 Localized Offline Events & 25 Unit Tests (`CareerLeagueAndEvents.swift`, `localization.json`, `Tests/VeloraCoreTests/`)**:
+  - Expanded `VeloraEventCatalog.challenges` from 8 to **12 challenges** (`25` total stars) with complete EN/FR/AR translations (`135` localization keys).
+  - Added 5 new XCTests (total **25** passing tests) covering AI through-ball/progression selection, 11v11 shot volume, Career formation/starter swaps, deterministic off-season progression, and trilingual event localization coverage.
+- [x] **CI Hygiene (`.github/workflows/unsigned.yml`)**: Switched `Publish screenshots to ci-screenshots branch` condition from `always()` to `!cancelled()`. Verified Run #30 (`59c3f46`) 3/3 green (`core-tests`, `ios-ipa`, `simulator-launch`).
+
+
 

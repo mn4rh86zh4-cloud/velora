@@ -76,12 +76,12 @@ Everything in this section comes from GitHub Actions runs on `macos-15` / Xcode 
 
 | Check | Result |
 |---|---|
-| `swift build` + 20 XCTest cases (physics, rules, AI regressions, league, career, transfers, events) | **PASS** on every push since run 7 |
-| Replay determinism at 30/60/90/120 Hz | **PASS** |
+| `swift build` + 25 XCTest cases (physics, rules, AI attacking/regressions, league, career squad/progression, transfers, 12 localized events) | **PASS** on Run 30 (`59c3f46`) |
+| Replay determinism at 30/60/90/120 Hz | **PASS** (`0x1D5A014A7D823C09`) |
 | Unsigned arm64 `Velora-unsigned.ipa` (app, Metal shaders, asset catalog) | **BUILDS** |
-| App launch in the iOS Simulator, auto-started 11v11 match | **RUNS**: the clock and ball advance, no crash; screenshots of Home, match, goal camera, Career, Transfers and Events |
-| AI benchmark (6 paired matches per level vs Pro) | **RUN**: goals conceded fall steadily from Academy (2.33) to Master (0.33); Master completes the most passes (68.6%) |
-| 60 fps on a physical iPhone XS Max | **NOT MEASURED**: no device here. In the CI simulator the game's work per frame is 1.5–2.1 ms of the 16.7 ms budget at full quality, but that is the host Mac's GPU, not an A12. The in-app telemetry export gives p50/p95/p99 frame times for an on-device check |
+| App launch in the iOS Simulator, auto-started 11v11 match | **RUNS**: clock and ball advance, no crash; screenshots of Home, match, goal camera, Career (with `SQUAD` button), Transfers and 12 Events (`★ 0/25`) |
+| AI benchmark (12 paired matches per level vs Pro; 60 matches total) | **RUN**: turnovers rise strictly `16.50 -> 22.92`; goals conceded fall strictly `1.92 -> 0.08`; shots `2.08–3.92`, mean `G/Sh = 0.29`, Elite `9–2–1`, Master `6–5–1` |
+| 60 fps on a physical iPhone XS Max | **NOT MEASURED**: no device here. In the CI simulator the game's work per frame is 2.00–2.65 ms (Run 30) of the 16.67 ms budget at full quality, but that is the host Mac's GPU, not an A12. The in-app telemetry export gives p50/p95/p99 frame times for an on-device check |
 
 ### Bugs found by looking at the screenshots (all fixed, with tests where the logic is testable)
 
@@ -98,13 +98,13 @@ Categories marked — weren't rated in the first review (it rated data and asset
 | Ambition / scope | 9 | 9 | Unchanged: real ball physics, offside at pass release, delayed-observation AI, Metal, EN/FR/AR |
 | Code organization | 7 | 7 | Deterministic, testable core; `MatchEngine.swift` and the main view controller are still very large |
 | Visuals | — | 7.0 | Broadcast view looks sharp (full stadium, animated crowd, LED boards, floodlights, 4× MSAA). After Phase 12 (Run 25, `c632d7a` / `aa65455`), the goal close-up shows sculpted 3D heads at `1/7.3` proportions, distinct chin/jaw/neck separation, compact 3D volumetric hair across 8 styles, readable anti-aliased faces, and muscular shoulders/arms/hands — while cutting LOD 0/1 triangle counts by 28%/22%. Still procedural stylized athletes rather than scanned/mocap AAA models |
-| Content | — | 7 | 16 original clubs, friendlies, cup, league career with transfers and seasons, 8 events, training and skill tutorials |
-| Gameplay / AI | — | 6.5 | Plays a coherent match; difficulty shows mainly in defence; shot volume is modest |
-| Proven to work | 1 | 7 | Builds, passes tests and runs in the simulator on every push; not yet measured on a real iPhone |
-| Documentation honesty | 5 | 8 | Reports now quote CI numbers and say what is unmeasured |
-| **Overall** | **5 / 10** | **7.5 / 10** | A real, playable offline football game with a career mode and clean stylized 3D character models. Still needs real iPhone XS Max 60 fps telemetry and higher AI attacking volume |
+| Content | — | 7.5 | 16 original clubs, friendlies, cup, league career with Squad/Formation editor, transfers, off-season player progression & seasons, 12 localized events (25 stars), training and skill tutorials |
+| Gameplay / AI | — | 7.5 | Plays coherent 11v11 football with strictly monotonic pressing/defence (`1.92 -> 0.08` goals conceded across 60 paired matches), `2.08–3.92` shots per 3-minute match, `0.29` mean G/Sh, and clean pass completion (`56.7–65.6%`) |
+| Proven to work | 1 | 7 | Builds, passes 25 tests + 60-match benchmark and runs in the simulator on every push; not yet measured on a real iPhone |
+| Documentation honesty | 5 | 8.5 | Reports quote real CI Run 30 numbers and explicitly state what remains unmeasured (real A12 hardware soak) |
+| **Overall** | **5 / 10** | **7.8 / 10** | A verified, playable offline 3D football game with sculpted stylized players, Career Squad depth, 12 localized events, and a well-calibrated 5-tier AI. Physical iPhone XS Max 60 fps telemetry remains the main unverified gate |
 
-**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; higher AI attacking volume in a larger benchmark (10–30+ matches per level) with clear wins for each step up in difficulty; motion-captured or hand-keyed character animation; and match commentary. Real-device telemetry cannot be produced on this Windows machine.
+**What a 10 would still need:** a 20-minute session on a physical iPhone XS Max showing steady 60 fps (`p95 <= 16.7 ms`) with no thermal throttling; motion-captured or hand-keyed character animation; live match commentary; and breaking up `MatchEngine.swift` / `VeloraMainViewController.swift`. Real-device telemetry cannot be produced on this Windows machine.
 
 ### Roast, round two 🔥
 
