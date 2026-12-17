@@ -174,6 +174,12 @@ public final class VeloraMainViewController: UIViewController {
                     print(String(format: "VELORA_HEARTBEAT t=%.0fs clock=%.1fs phase=%@ ball=(%.1f,%.1f,%.2f) score=%ld-%ld",
                                  second, engine.elapsedMatchSeconds, "\(engine.phase)", b.x, b.y, b.z,
                                  engine.stats[0].goals, engine.stats[1].goals))
+                    // Frame cost the quality governor sees, and what it currently renders (simulator GPU = host Mac)
+                    if let t = self?.renderer?.telemetry {
+                        print(String(format: "VELORA_FRAME work=%.2fms interval=%.2fms crowd=%.2f shadows=%ld render=%ldx%ld",
+                                     t.recentWorkMs, t.recentIntervalMs, t.dynamicCrowdFraction, t.dynamicShadowActiveCount,
+                                     t.currentInternalWidth, t.currentInternalHeight))
+                    }
                 }
             }
         }

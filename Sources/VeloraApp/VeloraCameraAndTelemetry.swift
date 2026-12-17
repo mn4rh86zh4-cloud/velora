@@ -23,7 +23,18 @@ public struct ReplayVisualFrame {
 }
 
 public final class VeloraCameraController {
-    public var mode: VeloraCameraPresentationMode = .homeBootTighteningVignette
+    public var mode: VeloraCameraPresentationMode = .homeBootTighteningVignette {
+        didSet {
+            // Changing to or from a close-up, replay or the home vignette is a hard cut, like a TV director's.
+            // Gliding there would fly the camera through the stands, dugouts or boards for a few frames.
+            let cutModes: [VeloraCameraPresentationMode] = [.stoppageOrCelebrationCloseup, .instantReplayCinematic, .homeBootTighteningVignette]
+            if oldValue != mode && (cutModes.contains(oldValue) || cutModes.contains(mode)) {
+                pendingCut = true
+            }
+        }
+    }
+    /// Set when the next camera update should jump straight to its target instead of easing toward it
+    private var pendingCut = false
     public private(set) var eyePosition: Vec3 = Vec3(0, -39.0, 17.5)
     public private(set) var lookTarget: Vec3 = Vec3(0, 0, 0.9)
     public private(set) var fovYRadians: Float = 36.0 * .pi / 180.0
@@ -53,6 +64,20 @@ public final class VeloraCameraController {
             ballOrientation: snapshot.ballOrientation,
             athletes: snapshot.athletes
         ))
+    }
+
+    /// Moves the camera toward its target, or jumps there on a cut
+    private func approach(eye: Vec3, look: Vec3, eyeRate: Float, lookRate: Float, fov: Float) {
+        if pendingCut {
+            eyePosition = eye
+            lookTarget = look
+            fovYRadians = fov
+            pendingCut = false
+        } else {
+            eyePosition = Vec3.lerp(eyePosition, eye, t: min(1.0, eyeRate))
+            lookTarget = Vec3.lerp(lookTarget, look, t: min(1.0, lookRate))
+            fovYRadians = fov
+        }
     }
 
     public func triggerGoalCelebrationAndReplay() {
@@ -112,10 +137,10 @@ public final class VeloraCameraController {
             let frame = replayFrames[min(replayPlaybackCursor, replayFrames.count - 1)]
             replayPlaybackCursor = min(replayFrames.count - 1, replayPlaybackCursor + 1)
             let goalEndSign: Float = frame.ballPosition.x >= 0 ? 1.0 : -1.0
+            // Behind the goal line, in front of the boards (which stand 7.1-7.5 m back) and above their 1.05 m top
             let lowAngleEye = Vec3(goalEndSign * (engine.pitch.halfLength + 6.5), frame.ballPosition.y * 0.4 - 9.5, 2.8)
-            eyePosition = Vec3.lerp(eyePosition, lowAngleEye, t: min(1.0, 6.0 * dt))
-            lookTarget = Vec3.lerp(lookTarget, frame.ballPosition + Vec3(0, 0, 0.55), t: min(1.0, 9.0 * dt))
-            fovYRadians = 38.0 * .pi / 180.0
+            approach(eye: lowAngleEye, look: frame.ballPosition + Vec3(0, 0, 0.55),
+                     eyeRate: 6.0 * dt, lookRate: 9.0 * dt, fov: 38.0 * .pi / 180.0)
             return
         }
 
@@ -126,17 +151,20 @@ public final class VeloraCameraController {
                 let atkSign: Float = engine.ball.position.x >= 0 ? 1.0 : -1.0
                 let desiredEye = Vec3(engine.ball.position.x - atkSign * 9.5, engine.ball.position.y * 0.4 - 2.2, 3.1)
                 let desiredLook = Vec3(atkSign * engine.pitch.halfLength, 0, 1.25)
-                eyePosition = Vec3.lerp(eyePosition, desiredEye, t: min(1.0, 6.5 * dt))
-                lookTarget = Vec3.lerp(lookTarget, desiredLook, t: min(1.0, 8.0 * dt))
-                fovYRadians = 42.0 * .pi / 180.0
+                approach(eye: desiredEye, look: desiredLook, eyeRate: 6.5 * dt, lookRate: 8.0 * dt, fov: 42.0 * .pi / 180.0)
                 return
             }
             if let scorerIdx = engine.ball.lastTouchAthleteIndex, snap.athletes.indices.contains(scorerIdx) {
                 let hero = snap.athletes[scorerIdx].position
-                let desiredEye = hero + Vec3(-4.2, -5.0, 2.0)
-                eyePosition = Vec3.lerp(eyePosition, desiredEye, t: min(1.0, 5.0 * dt))
-                lookTarget = Vec3.lerp(lookTarget, hero + Vec3(0, 0, 1.05), t: min(1.0, 7.5 * dt))
-                fovYRadians = 35.0 * .pi / 180.0
+                // Stay between the touchline and the dugouts/boards (dugouts start 3.9 m off the line) and out of
+                // the goal mouth, so nothing solid sits between the lens and the scorer
+                let offset = hero + Vec3(-4.2, -5.0, 2.0)
+                let desiredEye = Vec3(
+                    MathUtil.clamp(offset.x, -engine.pitch.halfLength + 0.5, engine.pitch.halfLength - 0.5),
+                    MathUtil.clamp(offset.y, -engine.pitch.halfWidth - 2.0, engine.pitch.halfWidth + 2.0),
+                    max(2.0, offset.z)
+                )
+                approach(eye: desiredEye, look: hero + Vec3(0, 0, 1.05), eyeRate: 5.0 * dt, lookRate: 7.5 * dt, fov: 35.0 * .pi / 180.0)
                 return
             }
         }
@@ -172,10 +200,9 @@ public final class VeloraCameraController {
 
         let springRate: Float = reducedMotion ? 4.2 : 6.4
         let alphaLerp = 1.0 - exp(-springRate * dt)
-        eyePosition = Vec3.lerp(eyePosition, desiredEye, t: alphaLerp)
-        lookTarget = Vec3.lerp(lookTarget, desiredTarget, t: alphaLerp)
         let targetFov = (34.5 + switchZoomOut * 0.35) * .pi / 180.0
-        fovYRadians = MathUtil.lerp(fovYRadians, targetFov, t: alphaLerp)
+        approach(eye: desiredEye, look: desiredTarget, eyeRate: alphaLerp, lookRate: alphaLerp,
+                 fov: pendingCut ? targetFov : MathUtil.lerp(fovYRadians, targetFov, t: alphaLerp))
     }
 
     /// Builds View-Projection matrix with rock-stable world +Z up horizon (zero camera roll!)
@@ -229,6 +256,16 @@ public final class VeloraTelemetryLogger {
     public init() {
         frameTimesMs.reserveCapacity(4096)
         rollingWindowMs.reserveCapacity(32)
+    }
+
+    /// Average measured CPU/GPU cost of the last 30 frames (ms), the load the quality governor reacts to
+    public var recentWorkMs: Double {
+        workWindowMs.isEmpty ? 0 : workWindowMs.reduce(0, +) / Double(workWindowMs.count)
+    }
+
+    /// Average display interval of the last 30 frames (ms)
+    public var recentIntervalMs: Double {
+        rollingWindowMs.isEmpty ? 0 : rollingWindowMs.reduce(0, +) / Double(rollingWindowMs.count)
     }
 
     public var currentInternalWidth: Int {
