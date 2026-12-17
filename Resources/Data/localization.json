@@ -299,6 +299,311 @@
       "en": "Impulse Haptics",
       "fr": "Vibrations d'Impact",
       "ar": "اهتزازات التلامس"
+    },
+    "home.career": {
+      "en": "CAREER",
+      "fr": "CARRIÈRE",
+      "ar": "المسيرة"
+    },
+    "home.events": {
+      "en": "EVENTS",
+      "fr": "ÉVÉNEMENTS",
+      "ar": "الفعاليات"
+    },
+    "career.title": {
+      "en": "Manager Career",
+      "fr": "Carrière d'entraîneur",
+      "ar": "مسيرة المدرب"
+    },
+    "career.start": {
+      "en": "START CAREER",
+      "fr": "LANCER LA CARRIÈRE",
+      "ar": "ابدأ المسيرة"
+    },
+    "career.pick_club": {
+      "en": "CLUB",
+      "fr": "CLUB",
+      "ar": "النادي"
+    },
+    "career.play_next": {
+      "en": "PLAY",
+      "fr": "JOUER",
+      "ar": "العب"
+    },
+    "career.simulate": {
+      "en": "SIMULATE",
+      "fr": "SIMULER",
+      "ar": "محاكاة"
+    },
+    "career.transfers": {
+      "en": "TRANSFERS",
+      "fr": "TRANSFERTS",
+      "ar": "الانتقالات"
+    },
+    "career.next_season": {
+      "en": "NEXT SEASON",
+      "fr": "SAISON SUIVANTE",
+      "ar": "الموسم التالي"
+    },
+    "career.new": {
+      "en": "NEW CAREER",
+      "fr": "NOUVELLE CARRIÈRE",
+      "ar": "مسيرة جديدة"
+    },
+    "career.season": {
+      "en": "Season",
+      "fr": "Saison",
+      "ar": "الموسم"
+    },
+    "career.round": {
+      "en": "Round",
+      "fr": "Journée",
+      "ar": "الجولة"
+    },
+    "career.budget": {
+      "en": "Budget",
+      "fr": "Budget",
+      "ar": "الميزانية"
+    },
+    "career.objective": {
+      "en": "Board target",
+      "fr": "Objectif du club",
+      "ar": "هدف الإدارة"
+    },
+    "career.morale": {
+      "en": "Morale",
+      "fr": "Moral",
+      "ar": "المعنويات"
+    },
+    "career.position": {
+      "en": "Position",
+      "fr": "Classement",
+      "ar": "المركز"
+    },
+    "career.table": {
+      "en": "LEAGUE TABLE",
+      "fr": "CLASSEMENT",
+      "ar": "جدول الترتيب"
+    },
+    "career.top_scorers": {
+      "en": "TOP SCORERS",
+      "fr": "MEILLEURS BUTEURS",
+      "ar": "الهدافون"
+    },
+    "career.next_fixture": {
+      "en": "Next match",
+      "fr": "Prochain match",
+      "ar": "المباراة القادمة"
+    },
+    "career.season_over": {
+      "en": "Season complete",
+      "fr": "Saison terminée",
+      "ar": "انتهى الموسم"
+    },
+    "career.objective_met": {
+      "en": "Board target met",
+      "fr": "Objectif atteint",
+      "ar": "تحقق هدف الإدارة"
+    },
+    "career.objective_missed": {
+      "en": "Board target missed",
+      "fr": "Objectif manqué",
+      "ar": "لم يتحقق هدف الإدارة"
+    },
+    "career.titles": {
+      "en": "Titles",
+      "fr": "Titres",
+      "ar": "الألقاب"
+    },
+    "career.home": {
+      "en": "home",
+      "fr": "domicile",
+      "ar": "على أرضه"
+    },
+    "career.away": {
+      "en": "away",
+      "fr": "extérieur",
+      "ar": "خارج أرضه"
+    },
+    "transfers.market": {
+      "en": "TRANSFER MARKET",
+      "fr": "MARCHÉ DES TRANSFERTS",
+      "ar": "سوق الانتقالات"
+    },
+    "transfers.squad": {
+      "en": "YOUR SQUAD",
+      "fr": "TON EFFECTIF",
+      "ar": "فريقك"
+    },
+    "transfers.buy": {
+      "en": "BUY",
+      "fr": "ACHETER",
+      "ar": "شراء"
+    },
+    "transfers.sell": {
+      "en": "SELL",
+      "fr": "VENDRE",
+      "ar": "بيع"
+    },
+    "transfers.confirm": {
+      "en": "TAP AGAIN",
+      "fr": "TOUCHE ENCORE",
+      "ar": "اضغط مجددا"
+    },
+    "transfers.done_in": {
+      "en": "Signed",
+      "fr": "Recruté",
+      "ar": "تم التعاقد"
+    },
+    "transfers.done_out": {
+      "en": "Sold",
+      "fr": "Vendu",
+      "ar": "تم البيع"
+    },
+    "transfers.no_money": {
+      "en": "Not enough budget",
+      "fr": "Budget insuffisant",
+      "ar": "الميزانية غير كافية"
+    },
+    "transfers.squad_full": {
+      "en": "Squad is full (25)",
+      "fr": "Effectif complet (25)",
+      "ar": "الفريق مكتمل (25)"
+    },
+    "transfers.squad_small": {
+      "en": "Squad needs 16 players",
+      "fr": "Il faut 16 joueurs",
+      "ar": "يحتاج الفريق 16 لاعبا"
+    },
+    "transfers.last_gk": {
+      "en": "Keep at least one goalkeeper",
+      "fr": "Garde au moins un gardien",
+      "ar": "احتفظ بحارس مرمى واحد على الأقل"
+    },
+    "transfers.unavailable": {
+      "en": "Player not available",
+      "fr": "Joueur indisponible",
+      "ar": "اللاعب غير متاح"
+    },
+    "events.title": {
+      "en": "Events",
+      "fr": "Événements",
+      "ar": "الفعاليات"
+    },
+    "events.stars": {
+      "en": "Stars",
+      "fr": "Étoiles",
+      "ar": "النجوم"
+    },
+    "events.play": {
+      "en": "PLAY",
+      "fr": "JOUER",
+      "ar": "العب"
+    },
+    "events.replay": {
+      "en": "REPLAY",
+      "fr": "REJOUER",
+      "ar": "أعد اللعب"
+    },
+    "events.completed": {
+      "en": "Challenge complete!",
+      "fr": "Défi réussi !",
+      "ar": "تم إنجاز التحدي!"
+    },
+    "events.failed": {
+      "en": "Challenge failed - try again",
+      "fr": "Défi raté - réessaie",
+      "ar": "فشل التحدي - حاول مجددا"
+    },
+    "event.late_show.title": {
+      "en": "The Late Show",
+      "fr": "Le Final Tardif",
+      "ar": "العرض المتأخر"
+    },
+    "event.late_show.brief": {
+      "en": "0-1 down at 70'. Rescue at least a point.",
+      "fr": "Mené 0-1 à la 70e. Arrache au moins le nul.",
+      "ar": "متأخر 0-1 في الدقيقة 70. أنقذ نقطة على الأقل."
+    },
+    "event.full_turnaround.title": {
+      "en": "Full Turnaround",
+      "fr": "Renversement Total",
+      "ar": "انقلاب كامل"
+    },
+    "event.full_turnaround.brief": {
+      "en": "0-2 down after 55'. Win it.",
+      "fr": "Mené 0-2 à la 55e. Gagne le match.",
+      "ar": "متأخر 0-2 بعد الدقيقة 55. افز بالمباراة."
+    },
+    "event.ten_men.title": {
+      "en": "Ten Men Stand",
+      "fr": "À Dix Contre Onze",
+      "ar": "صمود العشرة"
+    },
+    "event.ten_men.brief": {
+      "en": "1-0 up at 60' with ten men. Hold on and win.",
+      "fr": "1-0 à la 60e, à dix. Tiens bon et gagne.",
+      "ar": "متقدم 1-0 في الدقيقة 60 بعشرة لاعبين. اصمد وافز."
+    },
+    "event.storm_derby.title": {
+      "en": "Storm Derby",
+      "fr": "Derby sous l'Orage",
+      "ar": "ديربي العاصفة"
+    },
+    "event.storm_derby.brief": {
+      "en": "Full match in the rain against your closest rival. Win.",
+      "fr": "Match complet sous la pluie contre ton rival. Gagne.",
+      "ar": "مباراة كاملة تحت المطر أمام أقرب منافسيك. افز."
+    },
+    "event.the_wall.title": {
+      "en": "The Wall",
+      "fr": "Le Mur",
+      "ar": "الجدار"
+    },
+    "event.the_wall.brief": {
+      "en": "Keep a clean sheet against the strongest side.",
+      "fr": "Aucun but encaissé contre l'équipe la plus forte.",
+      "ar": "حافظ على نظافة شباكك أمام أقوى فريق."
+    },
+    "event.hat_trick_hunt.title": {
+      "en": "Hat-Trick Hunt",
+      "fr": "Chasse au Triplé",
+      "ar": "مطاردة الهاتريك"
+    },
+    "event.hat_trick_hunt.brief": {
+      "en": "Score three goals in one match.",
+      "fr": "Marque trois buts dans un match.",
+      "ar": "سجل ثلاثة أهداف في مباراة واحدة."
+    },
+    "event.final_push.title": {
+      "en": "Final Push",
+      "fr": "Dernier Assaut",
+      "ar": "الدفعة الأخيرة"
+    },
+    "event.final_push.brief": {
+      "en": "1-1 at 80'. Find the winner.",
+      "fr": "1-1 à la 80e. Trouve le but de la victoire.",
+      "ar": "التعادل 1-1 في الدقيقة 80. سجل هدف الفوز."
+    },
+    "event.masterclass.title": {
+      "en": "Masterclass",
+      "fr": "Leçon de Maître",
+      "ar": "درس الأساتذة"
+    },
+    "event.masterclass.brief": {
+      "en": "Beat the strongest side on Master by two goals.",
+      "fr": "Bats l'équipe la plus forte de deux buts en Master.",
+      "ar": "اهزم أقوى فريق بفارق هدفين على مستوى Master."
+    },
+    "career.form": {
+      "en": "Form",
+      "fr": "Forme",
+      "ar": "الأداء"
+    },
+    "career.intro": {
+      "en": "Lead a club through a home-and-away league season: transfer market, budget, board target and morale. Play your fixtures or simulate them.",
+      "fr": "Mène un club sur une saison aller-retour : marché des transferts, budget, objectif du club et moral. Joue tes matchs ou simule-les.",
+      "ar": "قد ناديا خلال موسم دوري ذهابا وإيابا: سوق الانتقالات والميزانية وهدف الإدارة والمعنويات. العب مبارياتك أو قم بمحاكاتها."
     }
   }
 }

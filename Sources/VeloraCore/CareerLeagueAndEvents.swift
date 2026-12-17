@@ -531,7 +531,9 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
     /// After the user plays their league match: store the result and the scorers, adjust morale, simulate the
     /// rest of the round.
     public mutating func recordUserMatch(fixtureID: String, homeGoals: Int, awayGoals: Int, scorerIDs: [String] = []) {
-        guard let fixture = season.fixtures.first(where: { $0.id == fixtureID }) else { return }
+        // Only the current round's unplayed fixture can be recorded (a repeated full-time call is ignored)
+        guard let fixture = season.fixtures.first(where: { $0.id == fixtureID && !$0.isPlayed && $0.round == season.currentRound })
+        else { return }
         let userIsHome = fixture.homeClubID == clubID
         let scored = userIsHome ? homeGoals : awayGoals
         let conceded = userIsHome ? awayGoals : homeGoals

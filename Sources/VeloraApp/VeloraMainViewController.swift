@@ -18,6 +18,30 @@ private struct PersistedMatchResumeState: Codable {
     var activeCupFixtureID: String?
 }
 
+// MARK: - Two-Tap Confirmation (buy, sell, new career)
+
+/// Costly or destructive menu actions need a second tap on the same button; the first tap re-labels it.
+private final class TwoTapConfirmState {
+    private var armedKey: String?
+    private weak var armedButton: UIButton?
+    private var armedOriginalTitle: String?
+
+    /// Returns true when `key` is already armed (second tap), meaning the action should run.
+    func arm(key: String, button: UIButton, confirmTitle: String) -> Bool {
+        if armedKey == key { return true }
+        if let previous = armedButton {
+            previous.setTitle(armedOriginalTitle, for: .normal)
+            previous.layer.borderColor = VeloraTheme.pitchLineHair.cgColor
+        }
+        armedKey = key
+        armedButton = button
+        armedOriginalTitle = button.title(for: .normal)
+        button.setTitle(confirmTitle, for: .normal)
+        button.layer.borderColor = VeloraTheme.brightCopper.cgColor
+        return false
+    }
+}
+
 // MARK: - Main Coordinator View Controller
 
 public final class VeloraMainViewController: UIViewController {
@@ -37,6 +61,13 @@ public final class VeloraMainViewController: UIViewController {
     private var awaySelectedClubIndex: Int = 1
     private var cupState: KnockoutCupState?
     private var activeCupFixtureID: String?
+    private var careerState: ManagerCareerState?
+    private var eventProgress = EventProgressState()
+    private var activeLeagueFixtureID: String?
+    private var activeChallenge: MatchChallengeDefinition?
+    /// The user always plays as engine side 0 (touch controls); true when their club is the fixture's away side,
+    /// so cup and league scores are swapped back before they are recorded.
+    private var activeFixtureUserIsAway: Bool = false
 
     // Live Match State
     private var matchEngine: MatchEngine?
@@ -56,6 +87,8 @@ public final class VeloraMainViewController: UIViewController {
     private var squadNavButton: UIButton!
     private var trainingNavButton: UIButton!
     private var settingsNavButton: UIButton!
+    private var careerNavButton: UIButton!
+    private var eventsNavButton: UIButton!
 
     private let touchControlsView = VeloraTouchControlsView()
     private let matchHUDView = VeloraMatchHUDView()
@@ -102,6 +135,26 @@ public final class VeloraMainViewController: UIViewController {
     /// launch test cannot tap the Home menu) and prints heartbeat lines proving the simulation advances.
     private func handleAutomationLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
+        // `-VeloraShowScreen career|transfers|events` opens a menu screen (with a demo season 3 rounds in when no
+        // career is saved) so CI can screenshot it
+        if let screenIndex = args.firstIndex(of: "-VeloraShowScreen"), screenIndex + 1 < args.count, clubs.count >= 2 {
+            let screen = args[screenIndex + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                guard let self = self else { return }
+                if self.careerState == nil && screen != "events" {
+                    var demo = ManagerCareerState.start(clubID: self.clubs[0].id, clubs: self.clubs)
+                    for _ in 0..<3 { demo.simulateRound() }
+                    self.careerState = demo
+                }
+                switch screen {
+                case "events": self.openEventsModal()
+                case "transfers": self.openTransferMarketModal()
+                default: self.openCareerHubModal()
+                }
+                print("VELORA_SCREEN \(screen) modal=\(self.activeModalContainer != nil)")
+            }
+            return
+        }
         guard let flagIndex = args.firstIndex(of: "-VeloraAutoStart"), clubs.count >= 2 else { return }
         let requested = flagIndex + 1 < args.count ? args[flagIndex + 1] : "fullMatch"
         let mode: MatchMode
@@ -149,6 +202,14 @@ public final class VeloraMainViewController: UIViewController {
             key: "knockout_cup",
             fallback: KnockoutCupState.createNew(userClubID: defaultClubID, allClubs: clubs)
         )
+
+        // A career saved with clubs that no longer exist in the catalog is dropped rather than half-loaded
+        let savedCareer = persistence.loadCodable(ManagerCareerState?.self, key: "manager_career", fallback: nil)
+        let knownClubIDs = Set(clubs.map(\.id))
+        if let career = savedCareer, Set(career.season.clubIDs).isSubset(of: knownClubIDs), career.squads[career.clubID] != nil {
+            self.careerState = career
+        }
+        self.eventProgress = persistence.loadCodable(EventProgressState.self, key: "event_progress", fallback: EventProgressState())
     }
 
     private func saveUserSettingsAndSquads() {
@@ -157,6 +218,7 @@ public final class VeloraMainViewController: UIViewController {
         if let cup = cupState {
             try? persistence.saveCodable(cup, key: "knockout_cup")
         }
+        saveCareerAndEvents()
     }
 
     private func setupMetalSurface() {
@@ -279,6 +341,21 @@ public final class VeloraMainViewController: UIViewController {
         settingsNavButton = VeloraTheme.makeCompactNavButton(title: "SETTINGS")
         settingsNavButton.addTarget(self, action: #selector(openSettingsModal), for: .touchUpInside)
 
+        careerNavButton = VeloraTheme.makeCompactNavButton(title: "CAREER")
+        careerNavButton.addTarget(self, action: #selector(openCareerHubModal), for: .touchUpInside)
+        eventsNavButton = VeloraTheme.makeCompactNavButton(title: "EVENTS")
+        eventsNavButton.addTarget(self, action: #selector(openEventsModal), for: .touchUpInside)
+        for b in [careerNavButton!, eventsNavButton!] {
+            b.titleLabel?.font = VeloraTheme.titleFont(size: 14, weight: .heavy)
+            b.layer.borderColor = VeloraTheme.burnishedCopper.withAlphaComponent(0.8).cgColor
+        }
+        let modeStack = UIStackView(arrangedSubviews: [careerNavButton, eventsNavButton])
+        modeStack.translatesAutoresizingMaskIntoConstraints = false
+        modeStack.axis = .horizontal
+        modeStack.spacing = 10
+        modeStack.distribution = .fillEqually
+        homeOverlay.addSubview(modeStack)
+
         let navBarStack = UIStackView(arrangedSubviews: [cupNavButton, squadNavButton, trainingNavButton, settingsNavButton])
         navBarStack.translatesAutoresizingMaskIntoConstraints = false
         navBarStack.axis = .horizontal
@@ -315,7 +392,11 @@ public final class VeloraMainViewController: UIViewController {
             navBarStack.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 24),
 
             playPrimaryButton.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -20),
-            playPrimaryButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -24)
+            playPrimaryButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -24),
+
+            modeStack.bottomAnchor.constraint(equalTo: playPrimaryButton.topAnchor, constant: -10),
+            modeStack.leadingAnchor.constraint(equalTo: playPrimaryButton.leadingAnchor),
+            modeStack.trailingAnchor.constraint(equalTo: playPrimaryButton.trailingAnchor)
         ])
     }
 
@@ -327,6 +408,8 @@ public final class VeloraMainViewController: UIViewController {
         squadNavButton.setTitle(txt("home.squad"), for: .normal)
         trainingNavButton.setTitle(txt("home.training"), for: .normal)
         settingsNavButton.setTitle(txt("home.settings"), for: .normal)
+        careerNavButton.setTitle(txt("home.career"), for: .normal)
+        eventsNavButton.setTitle(txt("home.events"), for: .normal)
 
         if clubs.indices.contains(userSelectedClubIndex) {
             let club = clubs[userSelectedClubIndex]
@@ -405,10 +488,16 @@ public final class VeloraMainViewController: UIViewController {
         mode: MatchMode,
         homeClub: ClubDefinition,
         awayClub: ClubDefinition,
-        cupFixtureID: String? = nil
+        cupFixtureID: String? = nil,
+        leagueFixtureID: String? = nil,
+        challenge: MatchChallengeDefinition? = nil,
+        userIsAway: Bool = false
     ) {
         dismissActiveModal()
         self.activeCupFixtureID = cupFixtureID
+        self.activeLeagueFixtureID = leagueFixtureID
+        self.activeChallenge = challenge
+        self.activeFixtureUserIsAway = userIsAway
         self.isMatchPaused = false
         self.lastObservedEventCount = 0
         self.slowMoCycleIndex = 0
@@ -418,12 +507,16 @@ public final class VeloraMainViewController: UIViewController {
             homeClub: homeClub,
             awayClub: awayClub,
             skillMoves: skillMoves,
-            difficulty: settings.difficulty,
+            difficulty: challenge?.difficulty ?? settings.difficulty,
             humanControlledTeams: [0],
-            weather: settings.weather,
+            weather: challenge?.weather ?? settings.weather,
             matchDurationMinutes: settings.matchDurationMinutes,
             seed: UInt64(Date().timeIntervalSince1970 * 1000) ^ 0x56454C4F5241
         )
+        if let ch = challenge {
+            engine.applyScenarioStart(homeGoals: ch.startHomeGoals, awayGoals: ch.startAwayGoals,
+                                      startMinute: ch.startMinute, homeSentOff: ch.homeSentOff)
+        }
         self.matchEngine = engine
         renderer?.configureForMatch(engine: engine)
         acoustics.startMatchAmbience(homeClub: homeClub)
@@ -448,6 +541,17 @@ public final class VeloraMainViewController: UIViewController {
         default:
             matchHUDView.drillInstructionBanner.isHidden = true
         }
+
+        // Event challenges show their objective for the first seconds of play
+        if let ch = challenge {
+            let text = localizedChallenge(ch)
+            matchHUDView.drillInstructionBanner.isHidden = false
+            matchHUDView.drillInstructionBanner.text = "  ★ \(text.title): \(text.brief)  "
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7.0) { [weak self, weak engine] in
+                guard let self = self, let engine = engine, self.matchEngine === engine else { return }
+                self.matchHUDView.drillInstructionBanner.isHidden = true
+            }
+        }
     }
 
     private func exitMatchToHome() {
@@ -456,6 +560,9 @@ public final class VeloraMainViewController: UIViewController {
         persistence.store.removeData(forKey: "interrupted_match")
         matchEngine = nil
         activeCupFixtureID = nil
+        activeLeagueFixtureID = nil
+        activeChallenge = nil
+        activeFixtureUserIsAway = false
         isMatchPaused = false
         touchControlsView.isHidden = true
         matchHUDView.isHidden = true
@@ -475,21 +582,51 @@ public final class VeloraMainViewController: UIViewController {
         }
 
         isMatchPaused = true
+        // The user always plays as engine side 0; map the score back onto the fixture's home/away sides
+        let userIsAway = activeFixtureUserIsAway
+        let fixtureHomeGoals = userIsAway ? engine.stats[1].goals : engine.stats[0].goals
+        let fixtureAwayGoals = userIsAway ? engine.stats[0].goals : engine.stats[1].goals
+        var resultNote: String?
+
         // Save Knockout Cup progress immediately after each result!
         if let fixID = activeCupFixtureID, var cup = cupState {
             let clubsMap = Dictionary(uniqueKeysWithValues: clubs.map { ($0.id, $0) })
             cup.recordResultAndAdvanceRound(
                 fixtureID: fixID,
-                homeGoals: engine.stats[0].goals,
-                awayGoals: engine.stats[1].goals,
-                homePenalties: engine.shootout?.homeScored,
-                awayPenalties: engine.shootout?.awayScored,
+                homeGoals: fixtureHomeGoals,
+                awayGoals: fixtureAwayGoals,
+                homePenalties: userIsAway ? engine.shootout?.awayScored : engine.shootout?.homeScored,
+                awayPenalties: userIsAway ? engine.shootout?.homeScored : engine.shootout?.awayScored,
                 clubsByID: clubsMap
             )
             self.cupState = cup
             try? persistence.saveCodable(cup, key: "knockout_cup")
         }
-        presentPostMatchStatsModal(engine: engine)
+
+        // League: store the result with both sides' scorers (own goals are not credited), then play out the round
+        if let fixID = activeLeagueFixtureID, var career = careerState {
+            let scorerIDs = engine.events.compactMap { ev -> String? in
+                guard ev.kind == .goalScored, let idx = ev.athleteIndex, engine.athletes.indices.contains(idx),
+                      engine.athletes[idx].teamIndex == ev.teamIndex else { return nil }
+                return engine.athletes[idx].definition.id
+            }
+            career.recordUserMatch(fixtureID: fixID, homeGoals: fixtureHomeGoals, awayGoals: fixtureAwayGoals, scorerIDs: scorerIDs)
+            careerState = career
+            saveCareerAndEvents()
+            let season = career.season
+            resultNote = "\(txt("career.position")) \(ordinal(season.position(of: career.clubID))) • \(txt("career.round")) \(season.currentRound)/\(season.totalRounds)"
+        }
+
+        // Event challenge: the user is always the home side and the score includes the scenario's starting goals
+        if let challenge = activeChallenge {
+            let alreadyDone = eventProgress.isCompleted(challenge.id)
+            let done = eventProgress.record(challenge, finalHomeGoals: engine.stats[0].goals, finalAwayGoals: engine.stats[1].goals)
+            saveCareerAndEvents()
+            resultNote = done
+                ? "★ \(txt("events.completed"))\(alreadyDone ? "" : " +\(challenge.rewardStars)★")"
+                : txt("events.failed")
+        }
+        presentPostMatchStatsModal(engine: engine, resultNote: resultNote)
     }
 
     // MARK: - In-Match Controls (Pause, Instant Reset, Slow-Mo Debug Camera)
@@ -570,8 +707,7 @@ public final class VeloraMainViewController: UIViewController {
 
         let resetOrRematch = VeloraTheme.makeCompactNavButton(title: txt("stats.rematch"))
         resetOrRematch.addAction(UIAction { [weak self] _ in
-            guard let self = self, let eng = self.matchEngine else { return }
-            self.startMatchSession(mode: eng.mode, homeClub: eng.homeClub, awayClub: eng.awayClub, cupFixtureID: self.activeCupFixtureID)
+            self?.restartActiveMatch()
         }, for: .touchUpInside)
         stack.addArrangedSubview(resetOrRematch)
 
@@ -826,8 +962,10 @@ public final class VeloraMainViewController: UIViewController {
            let hc = clubsByID[nextTie.homeClubID],
            let ac = clubsByID[nextTie.awayClubID] {
             let playTieBtn = VeloraTheme.makePrimaryCopperButton(title: "\(txt("home.play")): \(hc.code) vs \(ac.code)")
+            let userIsAway = nextTie.awayClubID == cup.userClubID
             playTieBtn.addAction(UIAction { [weak self] _ in
-                self?.startMatchSession(mode: .fullMatch11v11, homeClub: hc, awayClub: ac, cupFixtureID: nextTie.id)
+                self?.startMatchSession(mode: .fullMatch11v11, homeClub: userIsAway ? ac : hc, awayClub: userIsAway ? hc : ac,
+                                        cupFixtureID: nextTie.id, userIsAway: userIsAway)
             }, for: .touchUpInside)
             actionRow.addArrangedSubview(playTieBtn)
         }
@@ -1047,7 +1185,7 @@ public final class VeloraMainViewController: UIViewController {
     }
 
     // 5. Post-Match Statistics & Rematch Modal
-    private func presentPostMatchStatsModal(engine: MatchEngine) {
+    private func presentPostMatchStatsModal(engine: MatchEngine, resultNote: String? = nil) {
         let card = makeModalCard(title: "\(txt("stats.title")) • \(engine.homeClub.name) \(engine.stats[0].goals) - \(engine.stats[1].goals) \(engine.awayClub.name)", showClose: false)
         let s0 = engine.stats[0], s1 = engine.stats[1]
         let totalPoss = max(1, s0.possessionTicks + s1.possessionTicks)
@@ -1082,10 +1220,11 @@ public final class VeloraMainViewController: UIViewController {
         btnRow.translatesAutoresizingMaskIntoConstraints = false
         btnRow.axis = .horizontal; btnRow.spacing = 14
 
-        if activeCupFixtureID == nil {
-            let rematchBtn = VeloraTheme.makeCompactNavButton(title: txt("stats.rematch"))
+        // Cup and league results are final; friendlies can be rematched and event challenges replayed
+        if activeCupFixtureID == nil && activeLeagueFixtureID == nil {
+            let rematchBtn = VeloraTheme.makeCompactNavButton(title: txt(activeChallenge != nil ? "events.replay" : "stats.rematch"))
             rematchBtn.addAction(UIAction { [weak self] _ in
-                self?.startMatchSession(mode: engine.mode, homeClub: engine.homeClub, awayClub: engine.awayClub)
+                self?.restartActiveMatch()
             }, for: .touchUpInside)
             btnRow.addArrangedSubview(rematchBtn)
         }
@@ -1094,13 +1233,36 @@ public final class VeloraMainViewController: UIViewController {
         contBtn.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
             let wasCup = (self.activeCupFixtureID != nil)
+            let wasLeague = (self.activeLeagueFixtureID != nil)
+            let wasEvent = (self.activeChallenge != nil)
             self.exitMatchToHome()
             if wasCup {
                 self.openCupBracketModal()
+            } else if wasLeague {
+                self.openCareerHubModal()
+            } else if wasEvent {
+                self.openEventsModal()
             }
         }, for: .touchUpInside)
         btnRow.addArrangedSubview(contBtn)
         card.addSubview(btnRow)
+
+        // Result line (league position, challenge outcome) beside the buttons; added after btnRow joins the card
+        if let note = resultNote {
+            let noteLabel = UILabel()
+            noteLabel.translatesAutoresizingMaskIntoConstraints = false
+            noteLabel.text = note
+            noteLabel.font = VeloraTheme.titleFont(size: 15, weight: .heavy)
+            noteLabel.textColor = VeloraTheme.brightCopper
+            noteLabel.numberOfLines = 2
+            card.addSubview(noteLabel)
+            NSLayoutConstraint.activate([
+                noteLabel.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 28),
+                noteLabel.trailingAnchor.constraint(lessThanOrEqualTo: btnRow.leadingAnchor, constant: -16),
+                noteLabel.centerYAnchor.constraint(equalTo: btnRow.centerYAnchor)
+            ])
+        }
+
 
         NSLayoutConstraint.activate([
             tableStack.topAnchor.constraint(equalTo: card.topAnchor, constant: 54),
@@ -1110,6 +1272,539 @@ public final class VeloraMainViewController: UIViewController {
             btnRow.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16),
             btnRow.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -24)
         ])
+    }
+
+    // 7. Manager Career Hub (league table, next fixture, simulate, transfers, seasons)
+
+    private func saveCareerAndEvents() {
+        if let career = careerState {
+            try? persistence.saveCodable(career, key: "manager_career")
+        }
+        try? persistence.saveCodable(eventProgress, key: "event_progress")
+    }
+
+    private func baseClub(_ id: String) -> ClubDefinition? {
+        clubs.first { $0.id == id }
+    }
+
+    /// Budgets and fees are stored in thousands of credits
+    private func formatCredits(_ thousands: Int) -> String {
+        abs(thousands) >= 1000 ? String(format: "%.1fM", Double(thousands) / 1000.0) : "\(thousands)k"
+    }
+
+    private func ordinal(_ n: Int) -> String {
+        switch settings.language {
+        case .english:
+            let tens = (n / 10) % 10
+            let ones = n % 10
+            let suffix = tens == 1 ? "th" : (ones == 1 ? "st" : (ones == 2 ? "nd" : (ones == 3 ? "rd" : "th")))
+            return "\(n)\(suffix)"
+        case .french:
+            return n == 1 ? "1er" : "\(n)e"
+        case .arabic:
+            return "\(n)"
+        }
+    }
+
+    private func localizedChallenge(_ challenge: MatchChallengeDefinition) -> (title: String, brief: String) {
+        let titleKey = "event.\(challenge.id).title"
+        let briefKey = "event.\(challenge.id).brief"
+        let title = txt(titleKey)
+        let brief = txt(briefKey)
+        return (title == titleKey ? challenge.title : title, brief == briefKey ? challenge.brief : brief)
+    }
+
+    private func makeScrollingList(spacing: CGFloat = 6) -> (scroll: UIScrollView, stack: UIStackView) {
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        let stack = UIStackView()
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.axis = .vertical
+        stack.spacing = spacing
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+        ])
+        return (scroll, stack)
+    }
+
+    private func makeSectionLabel(_ text: String) -> UILabel {
+        let lbl = UILabel()
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        lbl.text = text
+        lbl.font = VeloraTheme.titleFont(size: 11.5, weight: .heavy)
+        lbl.textColor = VeloraTheme.burnishedCopper
+        return lbl
+    }
+
+    private func makeListButton(_ title: String) -> UIButton {
+        let btn = VeloraTheme.makeCompactNavButton(title: title)
+        btn.contentHorizontalAlignment = .leading
+        btn.titleLabel?.font = VeloraTheme.titleFont(size: 12, weight: .semibold)
+        btn.titleLabel?.lineBreakMode = .byTruncatingTail
+        return btn
+    }
+
+    private func makeFittingButton(_ title: String, primary: Bool) -> UIButton {
+        let btn = primary ? VeloraTheme.makePrimaryCopperButton(title: title) : VeloraTheme.makeCompactNavButton(title: title)
+        btn.titleLabel?.adjustsFontSizeToFitWidth = true
+        btn.titleLabel?.minimumScaleFactor = 0.7
+        return btn
+    }
+
+    /// Last five league results of the user's club, oldest first ("W D L W W")
+    private func careerForm(_ career: ManagerCareerState) -> String {
+        career.season.fixtures
+            .filter { $0.isPlayed && $0.involves(career.clubID) }
+            .sorted { $0.round < $1.round }
+            .suffix(5)
+            .map { f -> String in
+                let isHome = f.homeClubID == career.clubID
+                let scored = (isHome ? f.homeGoals : f.awayGoals) ?? 0
+                let conceded = (isHome ? f.awayGoals : f.homeGoals) ?? 0
+                return scored > conceded ? "W" : (scored == conceded ? "D" : "L")
+            }
+            .joined(separator: " ")
+    }
+
+    @objc private func openCareerHubModal() {
+        guard clubs.count >= 2 else { return }
+        guard let career = careerState, let userBase = baseClub(career.clubID) else {
+            presentCareerStartModal()
+            return
+        }
+        let season = career.season
+        let card = makeModalCard(title: "\(txt("career.title")) • \(userBase.name) • \(txt("career.season")) \(season.seasonNumber)")
+
+        // Left column: league table and top scorers, monospaced so the columns line up
+        var playerNames: [String: String] = [:]
+        for (clubID, squad) in career.squads {
+            let code = baseClub(clubID)?.code ?? clubID
+            for p in squad { playerNames[p.id] = "\(p.displayShortName) (\(code))" }
+        }
+        let userPlayerIDs = Set(career.userSquad.map(\.id))
+        let mono = UIFont.monospacedSystemFont(ofSize: 11.5, weight: .medium)
+        let monoBold = UIFont.monospacedSystemFont(ofSize: 11.5, weight: .heavy)
+        let tableText = NSMutableAttributedString()
+        func appendLine(_ line: String, color: UIColor = VeloraTheme.warmIvory, bold: Bool = false) {
+            tableText.append(NSAttributedString(string: line + "\n", attributes: [.font: bold ? monoBold : mono, .foregroundColor: color]))
+        }
+        func col(_ s: String, _ width: Int, right: Bool = false) -> String {
+            let t = s.count > width ? String(s.prefix(width)) : s
+            let fill = String(repeating: " ", count: max(0, width - t.count))
+            return right ? fill + t : t + fill
+        }
+        appendLine(col("#", 3) + col(txt("career.table"), 17) + col("P", 3, right: true) + col("W", 3, right: true)
+                   + col("D", 3, right: true) + col("L", 3, right: true) + col("GD", 5, right: true) + col("PTS", 5, right: true),
+                   color: VeloraTheme.burnishedCopper, bold: true)
+        for (i, row) in season.table().enumerated() {
+            let name = baseClub(row.clubID)?.name ?? row.clubID
+            let gd = row.goalDifference > 0 ? "+\(row.goalDifference)" : "\(row.goalDifference)"
+            let isUser = row.clubID == career.clubID
+            appendLine(col("\(i + 1)", 3) + col(name, 17) + col("\(row.played)", 3, right: true) + col("\(row.won)", 3, right: true)
+                       + col("\(row.drawn)", 3, right: true) + col("\(row.lost)", 3, right: true) + col(gd, 5, right: true)
+                       + col("\(row.points)", 5, right: true),
+                       color: isUser ? VeloraTheme.brightCopper : VeloraTheme.warmIvory, bold: isUser)
+        }
+        let scorers = season.topScorers(limit: 5)
+        if !scorers.isEmpty {
+            appendLine("")
+            appendLine(txt("career.top_scorers"), color: VeloraTheme.burnishedCopper, bold: true)
+            for s in scorers {
+                let mine = userPlayerIDs.contains(s.playerID)
+                appendLine(col("\(s.goals)", 3) + (playerNames[s.playerID] ?? s.playerID),
+                           color: mine ? VeloraTheme.brightCopper : VeloraTheme.warmIvory, bold: mine)
+            }
+        }
+        let tableLabel = UILabel()
+        tableLabel.numberOfLines = 0
+        tableLabel.attributedText = tableText
+        let (tableScroll, tableStack) = makeScrollingList()
+        tableStack.addArrangedSubview(tableLabel)
+        card.addSubview(tableScroll)
+
+        // Right column: club status, next fixture and actions
+        let position = season.position(of: career.clubID)
+        var lines: [String] = []
+        lines.append("\(txt("career.round")) \(min(season.currentRound + 1, season.totalRounds))/\(season.totalRounds) • \(txt("career.position")) \(ordinal(position))")
+        lines.append("\(txt("career.budget")) \(formatCredits(career.budget)) • \(txt("career.morale")) \(Int((career.morale * 100).rounded()))%")
+        lines.append("\(txt("career.objective")): \(ordinal(career.objectivePosition)) • \(txt("career.titles")) \(career.leagueTitles)")
+        let form = careerForm(career)
+        if !form.isEmpty {
+            lines.append("\(txt("career.form")): \(form)")
+        }
+        let nextFixture = season.userFixtureThisRound
+        if let fx = nextFixture {
+            let isHome = fx.homeClubID == career.clubID
+            let oppID = isHome ? fx.awayClubID : fx.homeClubID
+            lines.append("\(txt("career.next_fixture")): \(baseClub(oppID)?.name ?? oppID) (\(txt(isHome ? "career.home" : "career.away")))")
+        } else if season.isComplete {
+            lines.append("\(txt("career.season_over")) • \(ordinal(position))")
+        }
+        if let last = career.history.last {
+            lines.append("\(txt("career.season")) \(last.seasonNumber): \(ordinal(last.finalPosition)) • \(txt(last.objectiveMet ? "career.objective_met" : "career.objective_missed"))")
+        }
+        let info = UILabel()
+        info.numberOfLines = 0
+        info.font = VeloraTheme.titleFont(size: 13, weight: .semibold)
+        info.textColor = VeloraTheme.warmIvory
+        info.text = lines.joined(separator: "\n")
+
+        let badge = UIImageView(image: VeloraBadgeRenderer.renderClubBadge(club: userBase, size: CGSize(width: 96, height: 96)))
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        badge.contentMode = .scaleAspectFit
+        NSLayoutConstraint.activate([
+            badge.widthAnchor.constraint(equalToConstant: 52),
+            badge.heightAnchor.constraint(equalToConstant: 52)
+        ])
+        let headerRow = UIStackView(arrangedSubviews: [badge, info])
+        headerRow.axis = .horizontal
+        headerRow.spacing = 12
+        headerRow.alignment = .center
+
+        let actions = UIStackView()
+        actions.axis = .vertical
+        actions.spacing = 8
+
+        if let fx = nextFixture, let opp = baseClub(fx.homeClubID == career.clubID ? fx.awayClubID : fx.homeClubID) {
+            let playBtn = makeFittingButton("\(txt("career.play_next")): \(userBase.code) vs \(opp.code)", primary: true)
+            playBtn.addAction(UIAction { [weak self] _ in self?.startCareerFixture(fx) }, for: .touchUpInside)
+            actions.addArrangedSubview(playBtn)
+        }
+
+        let secondary = UIStackView()
+        secondary.axis = .horizontal
+        secondary.spacing = 8
+        secondary.distribution = .fillEqually
+        if season.isComplete {
+            let nextSeasonBtn = makeFittingButton(txt("career.next_season"), primary: true)
+            nextSeasonBtn.addAction(UIAction { [weak self] _ in
+                guard let self = self, var c = self.careerState else { return }
+                let summary = c.startNextSeasonIfComplete()
+                self.careerState = c
+                self.saveCareerAndEvents()
+                self.openCareerHubModal()
+                if let s = summary {
+                    let verdict = self.txt(s.objectiveMet ? "career.objective_met" : "career.objective_missed")
+                    self.presentBannerNotice("\(self.txt("career.season")) \(s.seasonNumber): \(self.ordinal(s.finalPosition)) • \(verdict) • +\(self.formatCredits(s.prizeMoney))")
+                }
+            }, for: .touchUpInside)
+            actions.addArrangedSubview(nextSeasonBtn)
+        } else {
+            let simBtn = makeFittingButton(txt("career.simulate"), primary: false)
+            simBtn.addAction(UIAction { [weak self] _ in
+                guard let self = self, var c = self.careerState else { return }
+                let fixtureID = c.season.userFixtureThisRound?.id
+                c.simulateRound()
+                self.careerState = c
+                self.saveCareerAndEvents()
+                self.openCareerHubModal()
+                if let id = fixtureID, let f = c.season.fixtures.first(where: { $0.id == id }),
+                   let hg = f.homeGoals, let ag = f.awayGoals {
+                    let hc = self.baseClub(f.homeClubID)?.code ?? f.homeClubID
+                    let ac = self.baseClub(f.awayClubID)?.code ?? f.awayClubID
+                    self.presentBannerNotice("\(self.txt("career.round")) \(f.round + 1): \(hc) \(hg) - \(ag) \(ac)")
+                }
+            }, for: .touchUpInside)
+            secondary.addArrangedSubview(simBtn)
+        }
+        let transfersBtn = makeFittingButton(txt("career.transfers"), primary: false)
+        transfersBtn.addAction(UIAction { [weak self] _ in self?.openTransferMarketModal() }, for: .touchUpInside)
+        secondary.addArrangedSubview(transfersBtn)
+        actions.addArrangedSubview(secondary)
+
+        // Starting over discards the save, so it needs a second tap
+        let newCareerBtn = makeFittingButton(txt("career.new"), primary: false)
+        let confirm = TwoTapConfirmState()
+        newCareerBtn.addAction(UIAction { [weak self, weak newCareerBtn] _ in
+            guard let self = self, let btn = newCareerBtn else { return }
+            guard confirm.arm(key: "new_career", button: btn, confirmTitle: "\(self.txt("transfers.confirm")): \(self.txt("career.new"))") else { return }
+            self.careerState = nil
+            self.persistence.store.removeData(forKey: "manager_career")
+            self.presentCareerStartModal()
+        }, for: .touchUpInside)
+        actions.addArrangedSubview(newCareerBtn)
+
+        let rightColumn = UIStackView(arrangedSubviews: [headerRow, actions])
+        rightColumn.translatesAutoresizingMaskIntoConstraints = false
+        rightColumn.axis = .vertical
+        rightColumn.spacing = 14
+        card.addSubview(rightColumn)
+
+        NSLayoutConstraint.activate([
+            tableScroll.topAnchor.constraint(equalTo: card.topAnchor, constant: 50),
+            tableScroll.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            tableScroll.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14),
+            tableScroll.widthAnchor.constraint(equalTo: card.widthAnchor, multiplier: 0.47),
+
+            rightColumn.topAnchor.constraint(equalTo: card.topAnchor, constant: 50),
+            rightColumn.leadingAnchor.constraint(equalTo: tableScroll.trailingAnchor, constant: 18),
+            rightColumn.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            rightColumn.bottomAnchor.constraint(lessThanOrEqualTo: card.bottomAnchor, constant: -14)
+        ])
+    }
+
+    private func presentCareerStartModal() {
+        let card = makeModalCard(title: txt("career.title"))
+        let badge = UIImageView()
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        badge.contentMode = .scaleAspectFit
+        let nameLabel = UILabel()
+        nameLabel.font = VeloraTheme.titleFont(size: 18, weight: .heavy)
+        nameLabel.textColor = VeloraTheme.warmIvory
+        nameLabel.numberOfLines = 2
+        let intro = UILabel()
+        intro.text = txt("career.intro")
+        intro.font = VeloraTheme.titleFont(size: 13, weight: .medium)
+        intro.textColor = VeloraTheme.mutedIvory
+        intro.numberOfLines = 0
+
+        func refreshClubPreview() {
+            let c = clubs[userSelectedClubIndex]
+            badge.image = VeloraBadgeRenderer.renderClubBadge(club: c)
+            let ovr = Int(QuickResultSimulator.strength(ofSquad: c.roster).rounded())
+            nameLabel.text = "\(c.name)\n\(c.defaultTactics.formation.rawValue) • OVR \(ovr) • \(c.stadiumName)"
+        }
+        refreshClubPreview()
+
+        let cycleBtn = makeFittingButton("◀ \(txt("career.pick_club")) ▶", primary: false)
+        cycleBtn.addAction(UIAction { [weak self] _ in
+            guard let self = self else { return }
+            self.userSelectedClubIndex = (self.userSelectedClubIndex + 1) % self.clubs.count
+            refreshClubPreview()
+            self.applyLocalizationAndSettings()
+        }, for: .touchUpInside)
+
+        let startBtn = makeFittingButton(txt("career.start"), primary: true)
+        startBtn.addAction(UIAction { [weak self] _ in
+            guard let self = self else { return }
+            self.careerState = ManagerCareerState.start(
+                clubID: self.clubs[self.userSelectedClubIndex].id,
+                clubs: self.clubs,
+                seed: UInt64(Date().timeIntervalSince1970 * 1000) | 1
+            )
+            self.saveCareerAndEvents()
+            self.openCareerHubModal()
+        }, for: .touchUpInside)
+
+        NSLayoutConstraint.activate([
+            badge.widthAnchor.constraint(equalToConstant: 96),
+            badge.heightAnchor.constraint(equalToConstant: 96)
+        ])
+        let textStack = UIStackView(arrangedSubviews: [nameLabel, intro])
+        textStack.axis = .vertical
+        textStack.spacing = 8
+        let topRow = UIStackView(arrangedSubviews: [badge, textStack])
+        topRow.axis = .horizontal
+        topRow.spacing = 18
+        topRow.alignment = .center
+        let buttonRow = UIStackView(arrangedSubviews: [cycleBtn, startBtn])
+        buttonRow.axis = .horizontal
+        buttonRow.spacing = 12
+        buttonRow.distribution = .fillEqually
+        let root = UIStackView(arrangedSubviews: [topRow, buttonRow])
+        root.translatesAutoresizingMaskIntoConstraints = false
+        root.axis = .vertical
+        root.spacing = 22
+        card.addSubview(root)
+        NSLayoutConstraint.activate([
+            root.topAnchor.constraint(equalTo: card.topAnchor, constant: 60),
+            root.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 28),
+            root.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -28),
+            root.bottomAnchor.constraint(lessThanOrEqualTo: card.bottomAnchor, constant: -18)
+        ])
+    }
+
+    /// League fixtures always put the user's club on engine side 0 (the touch-controlled team); when the user is
+    /// the away side the score is swapped back before it is recorded.
+    private func startCareerFixture(_ fixture: LeagueFixture) {
+        guard let career = careerState, let userBase = baseClub(career.clubID) else { return }
+        let userIsAway = fixture.awayClubID == career.clubID
+        guard let oppBase = baseClub(userIsAway ? fixture.homeClubID : fixture.awayClubID) else { return }
+        var userClub = career.club(userBase)
+        userClub.roster = SquadLineupBuilder.arrange(userClub.roster, formation: userClub.defaultTactics.formation)
+        let oppClub = career.club(oppBase)
+        if let idx = clubs.firstIndex(where: { $0.id == career.clubID }) {
+            userSelectedClubIndex = idx
+        }
+        startMatchSession(mode: .fullMatch11v11, homeClub: userClub, awayClub: oppClub,
+                          leagueFixtureID: fixture.id, userIsAway: userIsAway)
+    }
+
+    // 8. Transfer Market (buy from AI clubs, sell to the club with the most room)
+
+    private func openTransferMarketModal() {
+        guard let career = careerState else {
+            presentCareerStartModal()
+            return
+        }
+        let card = makeModalCard(title: "\(txt("transfers.market")) • \(txt("career.budget")) \(formatCredits(career.budget))")
+        let confirm = TwoTapConfirmState()
+        let (marketScroll, marketStack) = makeScrollingList(spacing: 5)
+        let (squadScroll, squadStack) = makeScrollingList(spacing: 5)
+        let marketHeader = makeSectionLabel(txt("transfers.market"))
+        let squadHeader = makeSectionLabel("\(txt("transfers.squad")) (\(career.userSquad.count))")
+
+        func playerLine(_ p: PlayerDefinition) -> String {
+            "\(p.primaryPosition.rawValue) \(p.attributes.overall(for: p.primaryPosition)) • \(p.displayShortName)"
+        }
+
+        for listing in career.transferMarket(limit: 14) {
+            let code = baseClub(listing.fromClubID)?.code ?? listing.fromClubID
+            let title = "\(txt("transfers.buy")) \(formatCredits(listing.fee)) • \(playerLine(listing.player)) (\(code))"
+            let btn = makeListButton(title)
+            if listing.fee > career.budget {
+                btn.alpha = 0.5
+            }
+            let playerID = listing.player.id
+            let name = listing.player.displayShortName
+            btn.addAction(UIAction { [weak self, weak btn] _ in
+                guard let self = self, let btn = btn else { return }
+                guard confirm.arm(key: "buy:\(playerID)", button: btn, confirmTitle: "\(self.txt("transfers.confirm")) • \(title)") else { return }
+                self.performTransfer(buy: true, playerID: playerID, name: name)
+            }, for: .touchUpInside)
+            marketStack.addArrangedSubview(btn)
+        }
+
+        let positionOrder = PlayerPositionGroup.allCases
+        let squadSorted = career.userSquad.sorted { a, b in
+            let ia = positionOrder.firstIndex(of: a.primaryPosition) ?? 0
+            let ib = positionOrder.firstIndex(of: b.primaryPosition) ?? 0
+            if ia != ib { return ia < ib }
+            return a.attributes.overall(for: a.primaryPosition) > b.attributes.overall(for: b.primaryPosition)
+        }
+        for p in squadSorted {
+            let value = Int(Float(ManagerCareerState.marketValue(of: p)) * 0.9)
+            let title = "\(txt("transfers.sell")) \(formatCredits(value)) • \(playerLine(p))\(p.isStarter ? " • XI" : "")"
+            let btn = makeListButton(title)
+            let playerID = p.id
+            let name = p.displayShortName
+            btn.addAction(UIAction { [weak self, weak btn] _ in
+                guard let self = self, let btn = btn else { return }
+                guard confirm.arm(key: "sell:\(playerID)", button: btn, confirmTitle: "\(self.txt("transfers.confirm")) • \(title)") else { return }
+                self.performTransfer(buy: false, playerID: playerID, name: name)
+            }, for: .touchUpInside)
+            squadStack.addArrangedSubview(btn)
+        }
+
+        let backBtn = VeloraTheme.makeCompactNavButton(title: "◀ \(txt("home.career"))")
+        backBtn.addAction(UIAction { [weak self] _ in self?.openCareerHubModal() }, for: .touchUpInside)
+
+        for v in [marketHeader, squadHeader, marketScroll, squadScroll, backBtn] as [UIView] {
+            card.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            marketHeader.topAnchor.constraint(equalTo: card.topAnchor, constant: 50),
+            marketHeader.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            marketScroll.topAnchor.constraint(equalTo: marketHeader.bottomAnchor, constant: 6),
+            marketScroll.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            marketScroll.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14),
+            marketScroll.widthAnchor.constraint(equalTo: card.widthAnchor, multiplier: 0.5, constant: -28),
+
+            squadHeader.topAnchor.constraint(equalTo: card.topAnchor, constant: 50),
+            squadHeader.leadingAnchor.constraint(equalTo: squadScroll.leadingAnchor),
+            squadScroll.topAnchor.constraint(equalTo: squadHeader.bottomAnchor, constant: 6),
+            squadScroll.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            squadScroll.bottomAnchor.constraint(equalTo: backBtn.topAnchor, constant: -8),
+            squadScroll.widthAnchor.constraint(equalTo: marketScroll.widthAnchor),
+
+            backBtn.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            backBtn.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+        ])
+    }
+
+    private func performTransfer(buy: Bool, playerID: String, name: String) {
+        guard var career = careerState else { return }
+        let message: String
+        do {
+            if buy {
+                try career.buy(playerID: playerID)
+                message = "\(txt("transfers.done_in")): \(name)"
+            } else {
+                let fee = try career.sell(playerID: playerID)
+                message = "\(txt("transfers.done_out")): \(name) +\(formatCredits(fee))"
+            }
+            careerState = career
+            saveCareerAndEvents()
+        } catch let error as CareerError {
+            switch error {
+            case .insufficientBudget: message = txt("transfers.no_money")
+            case .squadFull: message = txt("transfers.squad_full")
+            case .squadTooSmall: message = txt("transfers.squad_small")
+            case .lastGoalkeeper: message = txt("transfers.last_gk")
+            case .notFound, .sellerSquadTooSmall, .seasonFinished: message = txt("transfers.unavailable")
+            }
+        } catch {
+            message = txt("transfers.unavailable")
+        }
+        openTransferMarketModal()
+        presentBannerNotice(message)
+    }
+
+    // 9. Offline Event Challenges (scenario starts with star rewards)
+
+    @objc private func openEventsModal() {
+        guard clubs.count >= 2 else { return }
+        let userClub = clubs[userSelectedClubIndex]
+        let totalStars = VeloraEventCatalog.challenges.reduce(0) { $0 + $1.rewardStars }
+        let card = makeModalCard(title: "\(txt("events.title")) • ★ \(eventProgress.stars)/\(totalStars) • \(userClub.name)")
+        let (scroll, stack) = makeScrollingList(spacing: 8)
+        card.addSubview(scroll)
+
+        for challenge in VeloraEventCatalog.challenges {
+            guard let opponent = challenge.resolveOpponent(userClubID: userClub.id, clubs: clubs) else { continue }
+            let text = localizedChallenge(challenge)
+            let done = eventProgress.isCompleted(challenge.id)
+            let label = UILabel()
+            label.numberOfLines = 2
+            let attributed = NSMutableAttributedString(
+                string: "\(done ? "✓ " : "")\(text.title)  \(String(repeating: "★", count: challenge.rewardStars))\n",
+                attributes: [.font: VeloraTheme.titleFont(size: 14, weight: .heavy),
+                             .foregroundColor: done ? VeloraTheme.brightCopper : VeloraTheme.warmIvory]
+            )
+            attributed.append(NSAttributedString(
+                string: "\(text.brief)  •  vs \(opponent.code)  •  \(challenge.difficulty.rawValue)",
+                attributes: [.font: VeloraTheme.titleFont(size: 11.5, weight: .medium), .foregroundColor: VeloraTheme.mutedIvory]
+            ))
+            label.attributedText = attributed
+
+            let playBtn = done
+                ? VeloraTheme.makeCompactNavButton(title: txt("events.replay"))
+                : VeloraTheme.makePrimaryCopperButton(title: txt("events.play"))
+            playBtn.setContentHuggingPriority(.required, for: .horizontal)
+            playBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+            playBtn.addAction(UIAction { [weak self] _ in
+                self?.startMatchSession(mode: .fullMatch11v11, homeClub: userClub, awayClub: opponent, challenge: challenge)
+            }, for: .touchUpInside)
+
+            let row = UIStackView(arrangedSubviews: [label, playBtn])
+            row.axis = .horizontal
+            row.spacing = 12
+            row.alignment = .center
+            row.isLayoutMarginsRelativeArrangement = true
+            row.layoutMargins = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 6)
+            row.backgroundColor = UIColor.white.withAlphaComponent(0.04)
+            row.layer.cornerRadius = 6
+            stack.addArrangedSubview(row)
+        }
+
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: card.topAnchor, constant: 50),
+            scroll.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            scroll.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            scroll.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+        ])
+    }
+
+    private func restartActiveMatch() {
+        guard let eng = matchEngine else { return }
+        startMatchSession(mode: eng.mode, homeClub: eng.homeClub, awayClub: eng.awayClub,
+                          cupFixtureID: activeCupFixtureID, leagueFixtureID: activeLeagueFixtureID,
+                          challenge: activeChallenge, userIsAway: activeFixtureUserIsAway)
     }
 
     // 6. Settings, Accessibility, Arabic RTL & A12 Telemetry Modal

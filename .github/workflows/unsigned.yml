@@ -310,11 +310,25 @@ jobs:
             exit 1
           fi
 
+      - name: Screenshot the career, transfer market and events screens
+        run: |
+          n=4
+          for screen in career transfers events; do
+            xcrun simctl launch --terminate-running-process               --stdout="$PWD/shots/app-$screen.out" --stderr="$PWD/shots/app-$screen.err"               "$UDID" "$BUNDLE_ID" -VeloraShowScreen "$screen"
+            sleep 7
+            xcrun simctl io "$UDID" screenshot "shots/0$n-$screen.png"
+            n=$((n + 1))
+            if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
+              echo "::error title=screens::Velora crashed while opening the $screen screen"
+              exit 1
+            fi
+          done
+
       - name: Publish launch results
         if: always()
         run: |
           {
-            grep -h "VELORA_" shots/app-home.out shots/app-match.out 2>/dev/null
+            grep -h "VELORA_" shots/app-home.out shots/app-match.out shots/app-career.out shots/app-transfers.out shots/app-events.out 2>/dev/null
             echo "--- stderr (tail)"
             tail -n 6 shots/app-match.err shots/app-home.err 2>/dev/null
           } | head -40 > launch.txt || true
