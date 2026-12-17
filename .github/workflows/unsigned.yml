@@ -223,3 +223,133 @@ jobs:
           path: xcodebuild.log
           if-no-files-found: ignore
           retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  simulator-launch:
+    name: Launch test in iOS Simulator
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      contents: write   # pushes screenshots + app output to the ci-screenshots branch
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode 16
+        run: |
+          XC="$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Build Velora.app for the iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/SimDerivedData" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee sim-build.log | grep -E "error:|warning: unable|BUILD" || true
+          test -d "$RUNNER_TEMP/SimDerivedData/Build/Products/Debug-iphonesimulator/$APP_NAME.app"
+
+      - name: Create and boot an iPhone simulator (iOS 18)
+        run: |
+          RUNTIME="$(xcrun simctl list runtimes -j | python3 -c "
+          import sys, json
+          rs = [r for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS' and r['isAvailable'] and int(r['version'].split('.')[0]) >= 18]
+          rs.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
+          print(rs[-1]['identifier'])")"
+          DEVTYPE="$(xcrun simctl list devicetypes -j | python3 -c "
+          import sys, json
+          names = {t['name']: t['identifier'] for t in json.load(sys.stdin)['devicetypes']}
+          for n in ('iPhone 16 Pro', 'iPhone 16', 'iPhone 15 Pro', 'iPhone 15'):
+              if n in names: print(names[n]); break")"
+          echo "Runtime: $RUNTIME  Device: $DEVTYPE"
+          UDID="$(xcrun simctl create VeloraCI "$DEVTYPE" "$RUNTIME")"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Launch to Home screen
+        run: |
+          mkdir -p shots
+          APP="$RUNNER_TEMP/SimDerivedData/Build/Products/Debug-iphonesimulator/$APP_NAME.app"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")"
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/shots/app-home.out" --stderr="$PWD/shots/app-home.err" \
+            "$UDID" "$BUNDLE_ID"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot shots/01-home.png
+          if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
+            echo "::error title=launch::Velora is not running 8 s after launch (crashed on startup)"
+            exit 1
+          fi
+
+      - name: Auto-start an 11v11 match and watch it play
+        run: |
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/shots/app-match.out" --stderr="$PWD/shots/app-match.err" \
+            "$UDID" "$BUNDLE_ID" -VeloraAutoStart fullMatch
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/02-match-6s.png
+          sleep 9
+          xcrun simctl io "$UDID" screenshot shots/03-match-15s.png
+          if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
+            echo "::error title=match::Velora crashed during the auto-started match"
+            exit 1
+          fi
+          if ! grep -q "VELORA_HEARTBEAT t=" shots/app-match.out ; then
+            echo "::error title=match::No gameplay heartbeat printed: match did not start or stdout was not captured"
+            exit 1
+          fi
+
+      - name: Publish launch results
+        if: always()
+        run: |
+          {
+            grep -h "VELORA_" shots/app-home.out shots/app-match.out 2>/dev/null
+            echo "--- stderr (tail)"
+            tail -n 6 shots/app-match.err shots/app-home.err 2>/dev/null
+          } | head -40 > launch.txt || true
+          CRASH="$(ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i "$APP_NAME" | head -1)"
+          if [ -n "$CRASH" ]; then
+            cp ~/Library/Logs/DiagnosticReports/"$CRASH" shots/ || true
+            { echo "--- crash report $CRASH"; head -c 3000 ~/Library/Logs/DiagnosticReports/"$CRASH"; } >> launch.txt
+          fi
+          { echo "## Simulator launch test"; echo '```'; cat launch.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          split -l 8 launch.txt launchpart_ || true
+          n=0; for f in launchpart_*; do [ -f "$f" ] || continue; n=$((n+1)); [ $n -le 8 ] || break
+            msg="$(sed -e 's/%/%25/g' -e 's/\r//g' "$f" | awk 'BEGIN{ORS="%0A"}{print}')"
+            echo "::notice title=launch $n::$msg"
+          done
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish screenshots to ci-screenshots branch
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          ls shots/*.png >/dev/null 2>&1 || exit 0
+          cd shots
+          echo "Simulator screenshots for commit ${GITHUB_SHA}" > README.md
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Simulator screenshots for ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots

@@ -92,6 +92,38 @@ public final class VeloraMainViewController: UIViewController {
                 self.presentBannerNotice(msg)
             }
         }
+
+        setvbuf(stdout, nil, _IOLBF, 0)   // line-buffered so CI sees launch/heartbeat lines immediately
+        print("VELORA_LAUNCH metal=\(renderer != nil ? "ok" : "unavailable") clubs=\(clubs.count) skills=\(skillMoves.count) strings=\(localization.strings.count)")
+        handleAutomationLaunchArguments()
+    }
+
+    /// QA / CI hook: `-VeloraAutoStart fullMatch|scrimmage|slice` jumps straight into a session (the simulator
+    /// launch test cannot tap the Home menu) and prints heartbeat lines proving the simulation advances.
+    private func handleAutomationLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let flagIndex = args.firstIndex(of: "-VeloraAutoStart"), clubs.count >= 2 else { return }
+        let requested = flagIndex + 1 < args.count ? args[flagIndex + 1] : "fullMatch"
+        let mode: MatchMode
+        switch requested {
+        case "slice": mode = .trainingSlice1v1
+        case "scrimmage": mode = .scrimmage3v3
+        default: mode = .fullMatch11v11
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self = self else { return }
+            self.startMatchSession(mode: mode, homeClub: self.clubs[0], awayClub: self.clubs[1])
+            print("VELORA_AUTOSTART mode=\(mode.identifierString)")
+            for second in [3.0, 6.0, 9.0, 12.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + second) { [weak self] in
+                    guard let engine = self?.matchEngine else { print("VELORA_HEARTBEAT no-engine"); return }
+                    let b = engine.ball.position
+                    print(String(format: "VELORA_HEARTBEAT t=%.0fs clock=%.1fs phase=%@ ball=(%.1f,%.1f,%.2f) score=%ld-%ld",
+                                 second, engine.elapsedMatchSeconds, "\(engine.phase)", b.x, b.y, b.z,
+                                 engine.stats[0].goals, engine.stats[1].goals))
+                }
+            }
+        }
     }
 
     private func txt(_ key: String) -> String {
