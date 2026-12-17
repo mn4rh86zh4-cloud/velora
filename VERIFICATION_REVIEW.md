@@ -13,7 +13,7 @@ Review date: 2026-12-17 · Reviewer host: Windows 11, Swift 6.1.2 (no Windows SD
 | `swift test`, `VeloraBench --replay`, `VeloraBench --quick` | **NOT RUN** | Needs a working compiler/linker (macOS CI or a Windows SDK) |
 | iOS app build, Metal shaders, on-device play | **NOT RUN** | Needs macOS + Xcode 16 |
 | JSON data files parse | **PASS** | `clubs_and_rosters.json`, `skill_moves.json`, `localization.json`, replay fixture |
-| Data vs. Swift `Codable` models | **PASS** | 8 clubs × 18 players = 144; 8 skill moves; JSON keys match `ClubDefinition`, `PlayerDefinition`, `SkillMoveDefinition` fields |
+| Data vs. Swift `Codable` models | **PASS** | 8 clubs × 18 players = 144 at the time (16 × 18 = 288 since Phase 10); 8 skill moves; JSON keys match `ClubDefinition`, `PlayerDefinition`, `SkillMoveDefinition` fields |
 | Metal function names vs. renderer | **PASS** | All 10 `vertex`/`fragment` functions in `VeloraShaders.metal` match the names `VeloraMetalRenderer.swift` requests |
 | Xcode project wiring | **PASS** | Core and App sources compiled into one `Velora` target; App files guard `import VeloraCore` with `#if canImport`; `@main` app delegate + scene manifest present |
 | Free-fall numbers in the report (≈ −9.4 m/s impact, ≈ 1.7 m rebound) | **Plausible** | Checked by hand with Cd 0.26, e = 0.60 |
@@ -65,3 +65,52 @@ Review date: 2026-12-17 · Reviewer host: Windows 11, Swift 6.1.2 (no Windows SD
    - **About 10/10:** the score can only go up once there's evidence. A green `ios-ipa` run (the app compiles) plus a green `core-tests` run (the physics and rules hold) would justify about 7–8. Getting near 10 also needs real gameplay on a device, a monotonic AI difficulty curve from real `VeloraBench` numbers, and final character art.
 2. Or, on this PC: install the **Windows 11 SDK** component in the Visual Studio Installer, then run `swift build` and `swift test` in this folder. That would type-check and test the whole `VeloraCore` simulation locally. The iOS app still needs macOS.
 3. Fix the AI difficulty curve and the shot volume once real `VeloraBench` numbers exist.
+
+---
+
+## 7. Re-review after CI (December 2026)
+
+Everything in this section comes from GitHub Actions runs on `macos-15` / Xcode 16 that anyone can open on the repository's Actions page, and from the simulator screenshots on the `ci-screenshots` branch.
+
+### What is now proven
+
+| Check | Result |
+|---|---|
+| `swift build` + 20 XCTest cases (physics, rules, AI regressions, league, career, transfers, events) | **PASS** on every push since run 7 |
+| Replay determinism at 30/60/90/120 Hz | **PASS** |
+| Unsigned arm64 `Velora-unsigned.ipa` (app, Metal shaders, asset catalog) | **BUILDS** |
+| App launch in the iOS Simulator, auto-started 11v11 match | **RUNS**: the clock and ball advance, no crash; screenshots of Home, match, goal camera, Career, Transfers and Events |
+| AI benchmark (6 paired matches per level vs Pro) | **RUN**: goals conceded fall steadily from Academy (2.33) to Master (0.33); Master completes the most passes (68.6%) |
+| 60 fps on a physical iPhone XS Max | **NOT MEASURED**: no device here. In the CI simulator the game's work per frame is 1.5–2.1 ms of the 16.7 ms budget at full quality, but that is the host Mac's GPU, not an A12. The in-app telemetry export gives p50/p95/p99 frame times for an on-device check |
+
+### Bugs found by looking at the screenshots (all fixed, with tests where the logic is testable)
+
+- The broadcast camera rose above the main-stand roof whenever play was in the near third of the pitch, so the roof hid the ball and most of the screen (23% of sampled ball positions). Present since the first version. Roof raised to 23 m; the camera's sight lines were rechecked against all stadium geometry.
+- The goal close-up camera could end up inside the new dugouts. It is now kept between the touchline and the dugouts, and camera changes are hard cuts instead of flying through the stands.
+- Cup and league ties drawn away handed the user the opponent's team. Kickoffs after goals and at half-time brought sent-off players back, undid substitutions and refilled stamina. Starters were placed by roster order, not position. The quality governor read the vsync interval and kept lowering quality on every device. The transfer market listed only players the user couldn't afford, and its order changed on every launch.
+
+### Rating now
+
+Categories marked — weren't rated in the first review (it rated data and assets together at 7).
+
+| Category | First review | Now | Note |
+|---|---:|---:|---|
+| Ambition / scope | 9 | 9 | Unchanged: real ball physics, offside at pass release, delayed-observation AI, Metal, EN/FR/AR |
+| Code organization | 7 | 7 | Deterministic, testable core; `MatchEngine.swift` and the main view controller are still very large |
+| Visuals | — | 6 | Faces, hair, rounded bodies, an animated crowd and 4× MSAA. Still procedural characters, not scanned faces or motion capture |
+| Content | — | 7 | 16 original clubs, friendlies, cup, league career with transfers and seasons, 8 events, training and skill tutorials |
+| Gameplay / AI | — | 6.5 | Plays a coherent match; difficulty shows mainly in defence; shot volume is modest |
+| Proven to work | 1 | 7 | Builds, passes tests and runs in the simulator on every push; not yet measured on a real iPhone |
+| Documentation honesty | 5 | 8 | Reports now quote CI numbers and say what is unmeasured |
+| **Overall** | **5 / 10** | **7 / 10** | A real, playable offline football game with a career mode. Not yet at the level of big-studio mobile football games |
+
+**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; motion-captured or hand-keyed animation and sculpted character art; commentary; and a larger AI benchmark (30+ matches per level) with clear wins for each step up in difficulty. None of these can be produced or proven on this Windows machine.
+
+### Roast, round two 🔥
+
+- The game finally compiles, and its first act was hiding the ball behind its own roof. Velora: the only football game with a restricted-view seat in the broadcast camera.
+- The new dugouts were so realistic that the goal camera went and sat in one.
+- For a while the transfer market listed only players you couldn't afford. Realistic, at least.
+- The quality governor spent its whole life lowering the graphics because the screen refreshed on time. It was punishing the game for being punctual.
+- Master AI went unbeaten, then lost a game the next run. Six-match samples: where every result is a trend.
+

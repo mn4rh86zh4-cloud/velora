@@ -315,11 +315,12 @@ jobs:
 
       - name: Screenshot the goal close-up and replay cameras
         run: |
-          xcrun simctl launch --terminate-running-process             --stdout="$PWD/shots/app-goalcam.out" --stderr="$PWD/shots/app-goalcam.err"             "$UDID" "$BUNDLE_ID" -VeloraAutoStart fullMatch -VeloraGoalCameraAt 5
-          sleep 7.4
-          xcrun simctl io "$UDID" screenshot shots/07-goal-closeup.png
-          sleep 2.4
-          xcrun simctl io "$UDID" screenshot shots/08-goal-replay.png
+          OUT="$PWD/shots/app-goalcam.out"
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$PWD/shots/app-goalcam.err" "$UDID" "$BUNDLE_ID" -VeloraAutoStart fullMatch -VeloraGoalCameraAt 5
+          # The app logs each camera stage; screenshot as soon as it does (close-up lasts 1.8 s, replay 2.4 s)
+          wait_for() { for i in $(seq 1 100); do grep -q "$1" "$OUT" 2>/dev/null && return 0; sleep 0.2; done; echo "::warning title=goalcam::no '$1' log line within 20 s"; return 1; }
+          wait_for "VELORA_GOALCAM t=+0.5s" && xcrun simctl io "$UDID" screenshot shots/07-goal-closeup.png
+          wait_for "VELORA_GOALCAM t=+2.6s" && xcrun simctl io "$UDID" screenshot shots/08-goal-replay.png
           if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
             echo "::error title=goalcam::Velora crashed during the goal camera sequence"
             exit 1

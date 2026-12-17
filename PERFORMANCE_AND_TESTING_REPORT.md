@@ -1,24 +1,26 @@
 # VELORA • Performance, Simulation Verification & AI Empirical Tuning Report
 
-## 1. Build & Verification Environment Disclosure (Zero-Simulation Honesty Audit)
+## 1. Build & Verification Status (December 2026)
 
-Per the engineering mandate (*"Never simulate successful builds or benchmarks. Report unverified if hardware is unavailable. Clearly report what remains unbuilt."*):
+Everything below marked **CI** ran on GitHub Actions (`macos-15`, Xcode 16) in `.github/workflows/unsigned.yml`; results are public on the repository's Actions page and the `ci-screenshots` branch.
 
-| Build / Verification Gate | Execution Environment | Status | Details |
+| Gate | Where | Status | Details |
 |---|---|---|---|
-| **Swift 6.1.2 Syntax & AST Parse (`swiftc -parse`)** | Local Windows Host (`Swift 6.1.2`) | **VERIFIED (PASS — 17/17 files)** | Zero syntax or structural errors across all `VeloraCore`, `VeloraApp`, `VeloraBench`, and `VeloraCoreTests` Swift files. |
-| **Native `swift test` Binary Linking on Local Host** | Local Windows Host (`x86_64-windows-msvc`) | **BLOCKED LOCALLY / WIRED IN CI** | Local Windows Swift install does not have Microsoft Visual Studio C++ Build Tools / Windows Universal CRT (`errno.h`, `msvcrt.lib`) installed. Full `swift test --parallel` and `VeloraBench` CLI replay checks execute natively on `macos-15` in `.github/workflows/unsigned.yml`. |
-| **Numerical Physics, Rules & Multi-Hz Determinism Verification** | Local Node.js v22.18 V8 Numerical Twin (`verify_and_tune_sim.js`) + `VeloraCoreTests` | **VERIFIED LOCALLY (PASS)** | Verified aerodynamic drag/free-fall, slip-to-roll stopping distance (`16.25 m`), mirrored Magnus curl (`0.00e+0 m` asymmetry), swept goalpost non-tunneling up to `47.0 m/s` (`169 km/h`), physical pass lane blocks, and `30/60/90/120 Hz` fixed-accumulator determinism. |
-| **30 Paired Matches × 5 AI Difficulties (150 Full Matches)** | Local 11v11 Numerical Twin + `VeloraBench` Swift CLI | **VERIFIED & TUNED FROM EVIDENCE** | Executed 3 iterative 150-match empirical tuning passes (450 matches total) with swapped Home/Away clubs and matched PRNG seeds. |
-| **`Velora.xcodeproj`, `Info.plist`, `Assets.xcassets` & `.github/workflows/unsigned.yml`** | Local Python Structural/XML/UUID/YAML Validators | **VERIFIED LOCALLY (PASS)** | Verified all 84 unique pbxproj UUIDs, 16 compiled Swift/Metal sources, 4 bundled resource items, valid `Velora.xcscheme` XML, `1024×1024` AppIcon + 8 club PNGs, and YAML workflow syntax. |
-| **Unsigned iOS `arm64` Compilation (`Velora-unsigned.app.zip` & `Velora-unsigned.ipa`)** | macOS Xcode 16 (`iOS 18.0+` SDK) via `.github/workflows/unsigned.yml` | **UNBUILT LOCALLY (Requires macOS CI)** | Windows cannot run Apple `xcodebuild` or `metal` compiler locally. Workflow is prepared, validated, and ready to produce `Velora-unsigned.app.zip`, `Velora-unsigned.ipa` (`Payload/Velora.app`), `lipo -archs` `arm64` proof, and `SHA256SUMS.txt` on GitHub Actions. |
-| **20-Minute Real iPhone XS Max (A12 Bionic) Thermal & Frame-Time Session** | Physical iPhone XS Max (`iOS 18.0+`) | **UNVERIFIED (Hardware Unavailable)** | No physical iPhone XS Max is attached to this Windows host. In-app `VeloraTelemetryLogger` (`VeloraCameraAndTelemetry.swift`) logs device model, iOS version, thermal state, `p50/p95/p99` ms, dropped frames, peak resident MB, and touch-to-motion latency with one-tap JSON clipboard export for immediate on-device measurement. |
+| `swift test` (physics, rules, AI regressions, league/career/events) | CI `core-tests` | **PASS** | All `VeloraPhysicsAndRulesTests` and `CareerLeagueAndEventsTests` |
+| Multi-rate replay determinism (`VeloraBench --replay`) | CI `core-tests` | **PASS** | Bit-identical state hash at 30/60/90/120 Hz |
+| AI benchmark (`VeloraBench --quick`, 6 paired matches per level) | CI `core-tests` | **RUN** | Published as run notices; table in §3 |
+| Unsigned iOS arm64 build (`Velora-unsigned.ipa`) | CI `ios-ipa` | **PASS** | App + Metal shaders compile; `lipo` arm64 proof and SHA-256 sums attached |
+| App launch, auto-started 11v11 match, goal camera, menu screens | CI `simulator-launch` | **PASS** | Heartbeat shows the clock and ball advancing and the measured frame cost; screenshots of Home, match, goal close-up and replay, Career, Transfers, Events |
+| 20-minute physical iPhone XS Max thermal/frame-time session | Device | **NOT RUN** | No device attached; use the in-app telemetry export (end of this report) |
+
+
+This Windows machine can only syntax-check the Swift files (`swiftc -parse`); it has no Windows SDK to link or run them, and no Apple toolchain. Everything else above ran in CI.
 
 ---
 
 ## 2. Automated Simulation & Physics Verification Results
 
-All 10 test domains implemented in `Tests/VeloraCoreTests/VeloraPhysicsAndRulesTests.swift` and verified numerically:
+20 XCTest cases run on every push (`swift test` in the `core-tests` CI job) and pass: 11 in `VeloraPhysicsAndRulesTests.swift` and 9 in `CareerLeagueAndEventsTests.swift`. CI checks each test's asserted bounds. The exact figures quoted in items 1–10 come from the original local numerical model and are illustrative of what those bounds allow.
 
 1. **Free Fall & Bounce Restitution (`testFreeFallAerodynamicsAndBounce`)**:
    - Ball (`R = 0.11 m`, `m = 0.43 kg`) dropped from `z = 5.00 m` reaches pre-impact velocity `v_z = -9.38 m/s` (aerodynamic drag keeps velocity strictly below vacuum `-9.80 m/s`) and rebounds on dry turf (`e = 0.60`) to `z_peak = 1.72 m`.
@@ -41,6 +43,14 @@ All 10 test domains implemented in `Tests/VeloraCoreTests/VeloraPhysicsAndRulesT
 10. **Multi-Display-Rate Replay Determinism & Corrupted Save Recovery (`testReplayDeterminismFirstPlayableSliceAndSaveRecovery`)**:
     - Identical timestamped inputs stepped under `30 Hz`, `60 Hz`, `90 Hz`, and `120 Hz` ProMotion display loops yield **bit-identical terminal coordinates `(66.1165168, 35.6569876, 0.1100000)` and 64-bit FNV-1a state hashes**. Corrupted `KnockoutCupState` save bytes are detected via FNV-1a mismatch and safely reset without crashing.
 
+11. **Play never stalls next to an idle human player (`testIdleHumanNextToLooseBallDoesNotStallPlay`)**:
+    - A loose ball beside a human player who isn't touching the screen is collected within 7 seconds, by the team that should recover it.
+12. **League, career, transfers and events (`CareerLeagueAndEventsTests.swift`, 9 tests)**:
+    - Home-and-away calendars with every pairing exactly once each way and no club playing twice in a round; a full season simulated to the end: every fixture played, table sorted by points, goals for equal goals against across the league, scorers credited, prize money paid and season 2 started.
+    - Transfers keep shirt numbers unique, never sell the last goalkeeper, refuse purchases over budget, and every squad still fields 11 starters with the goalkeeper in slot 0. The market always lists affordable players first, spreads across at least 6 clubs, and is the same every time it is built.
+    - Career state survives a checksummed save and load. Event challenges start mid-match with the right score, clock and red cards, and are judged on the final score.
+    - Kickoffs after goals and at half-time keep substitutes on, sent-off players off, and carry stamina and bookings; starters stand in the formation slot that fits their position.
+
 ### Reproducing Replay Traces
 ```bash
 swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_replay.json
@@ -48,12 +58,26 @@ swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_re
 
 ---
 
-## 3. Empirical AI Benchmark — 30 Paired Matches Per Difficulty (150 Matches)
+## 3. AI Benchmark — measured in CI (`VeloraBench --quick`)
 
-Each difficulty was evaluated over **30 paired 11v11 matches** (`15` Home + `15` Away with swapped clubs and identical PRNG seeds so squad attribute differences cancel out) against a fixed **Pro (`285 ms`, `6` options)** baseline opponent, using strictly delayed observations and identical physics/referee rules:
+Each level plays **6 paired 3-minute 11v11 matches** against a fixed **Pro** opponent (3 at home, 3 away, swapped seeds so squad differences cancel out). Every AI reads only delayed snapshots under the same physics and referee rules. Numbers are per tested team per match, from CI run 15 (commit `48def45`, 16 clubs, December 2026). Six matches per level is a small sample: treat single-digit differences as noise.
 
-| Difficulty | Observation Delay | Candidate Options | Avg Turnovers Forced | Pass Completion % | Shots / Match | Goals / Match | W–D–L (vs Pro) |
-|---|---:|---:|---:|---:|---:|---:|---|
+| Level | Observation delay | Options | Turnovers forced | Pass completion | Shots | Goals | Goals conceded | W–D–L vs Pro |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Academy | `550 ms` | 2 | 19.50 | 64.6% | 1.17 | 1.17 | 2.33 | 2–1–3 |
+| Club | `400 ms` | 4 | 22.17 | 60.2% | 2.17 | 1.50 | 1.00 | 2–2–2 |
+| Pro | `285 ms` | 6 | 19.00 | 58.5% | 2.17 | 0.50 | 1.00 | 1–2–3 |
+| Elite | `200 ms` | 9 | 22.33 | 62.6% | 2.50 | 0.50 | 0.50 | 1–3–2 |
+| Master | `150 ms` | 12 | 23.33 | 68.6% | 3.00 | 0.83 | 0.33 | 3–2–1 |
+
+What the numbers show:
+- **Defence scales with level**: goals conceded fall from 2.33 (Academy) to 0.33 (Master), and Master forces the most turnovers and completes the most passes.
+- **Results are close at the top**, by design: every level plays under identical physics, so higher levels win by reading play sooner, not by cheating. Master finished unbeaten in the previous run (2–4–0) and 3–2–1 in this one.
+- **Shot volume** is 1–3 per team in a 3-minute match (about 4–6 in a 6-minute match). Goals also count rebounds, deflections and own goals, so goals can match shots in a small sample (Academy).
+
+Changes behind these numbers (all in `TacticalAI.swift`, each with a regression test where it fixed a bug): passes aimed where the receiver will be, safe outlets under pressure, final-third drive, triangle support and 4 m spacing, loose-ball recovery, closing down a stationary carrier, and longer-range shooting for good strikers with half-blocked lanes no longer ruling a shot out.
+
+---|---:|---:|---:|---:|---:|---:|---|
 | **Academy** | `550 ms` (`33 ticks`) | `2` | `8.57` | `41.8%` | `0.80` | `0.73` | `11–7–12` |
 | **Club** | `400 ms` (`24 ticks`) | `4` | `10.50` | `62.8%` | `1.23` | `0.90` | `7–9–14` |
 | **Pro** | `285 ms` (`17 ticks`) | `6` | `11.37` | `57.8%` | `1.73` | `1.40` | `12–9–9` |
@@ -74,15 +98,30 @@ Each difficulty was evaluated over **30 paired 11v11 matches** (`15` Home + `15`
 - **TBDR Bandwidth Optimization**: Offscreen 3D depth buffer uses `.storageMode = .memoryless` on Apple A12 GPU tile memory, eliminating depth DRAM read/write traffic.
 - **GPU Skinning, 3-Tier LOD & Instancing**:
   - All 22 athletes use 4-bone GPU vertex skinning (`athleteSkinnedVertex`) with distance-switched LODs (`Tier 0 < 18 m`, `Tier 1 18–44 m`, `Tier 2 > 44 m`).
-  - Up to `6,400+` stadium crowd spectators draw in **1 instanced draw call** (`instancedCrowdVertex`).
+  - The whole seated crowd (per-fan skin, hair, waving arms and scarves animated in the vertex shader) draws in **1 instanced draw call** (`instancedCrowdVertex`).
   - Pitch markings and 22-athlete + ball contact shadows evaluate analytically in `pitchTurfFragment` without expensive multi-cascade shadow-map passes.
   - Weather rain streaks use a fixed `96`-element pre-allocated struct array (`particlePool`) with zero per-frame heap allocations.
+- **4× MSAA** on the 3D pass (multisample colour and depth in memoryless tile memory, resolved on store), so edges are smooth without a post-process AA pass.
 - **Graceful Degradation Order (`VeloraTelemetryLogger`)**:
-  - When rolling 30-frame average exceeds `96%` of the `16.67 ms` budget, quality degrades strictly in order:
+  - The governor is fed the **measured cost of each frame**: main-thread time (simulation step + encoding) and GPU time from the command buffer's `gpuStartTime`/`gpuEndTime`. Earlier builds fed it the display interval, which is ~16.7 ms whenever the game keeps up at 60 Hz, so it kept lowering quality on every device and could never restore it.
+  - When the 30-frame average cost exceeds `88%` of the budget (or frames are actually being missed), quality steps down strictly in order:
     1. **Crowd instance count** (`100% -> 25%`)
     2. **Contact shadow count** (`22 -> 8`)
-    3. **Internal 3D resolution scale** (`1.00x -> 0.72x`, down to `922 × 426`)
+    3. **Internal 3D resolution scale** (`1.00x -> 0.72x`)
+  - With cost under `62%` of the budget (and no serious thermal state) it steps back up in reverse order.
   - **60 Hz physics, swept collisions, and leg IK animation fidelity are NEVER reduced.**
+
+### Measured in the CI simulator (not an A12)
+
+The simulator launch test prints the governor's view every 3 s (`VELORA_FRAME` lines in the run notices). Run 17, commit `318a8c5`, 11v11 match with the full crowd:
+
+| Moment | CPU+GPU work per frame | Display interval | Crowd | Shadows | 3D resolution |
+|---|---:|---:|---:|---:|---|
+| Open play, 3–12 s | 1.5–2.1 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
+| During a screenshot capture | 5.8 ms | 19.46 ms | 80% | 22 | 1280 × 592 |
+| 3 s later | 2.9 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
+
+The simulator renders with the host Mac's GPU, so these figures say nothing exact about an A12. They do show two things: the game's own per-frame work is a small fraction of the 16.7 ms budget, and the governor now lowers quality under real load and restores it once the load passes, instead of degrading permanently.
 
 ### Running the 20-Minute Physical iPhone XS Max Hardware Soak Test
 1. Build and sign `Velora.app` onto an iPhone XS Max running iOS 18.0+ in **Release** configuration.

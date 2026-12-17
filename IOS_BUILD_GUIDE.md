@@ -24,16 +24,19 @@ git push -u origin main
 
 ## 2. Run the workflow
 
-Pushing to `main` starts it automatically. To start it by hand, go to **Actions → Velora Unsigned iOS IPA → Run workflow**.
+Pushing to `main` starts it automatically (pushes that only change `.md` files are skipped). To start it by hand, go to **Actions → Velora Unsigned iOS IPA → Run workflow**.
 
-It runs two jobs side by side:
+It runs three jobs side by side:
 
 | Job | What it does | Output |
 |---|---|---|
-| `core-tests` | `swift build`, `swift test` (10 physics/rules tests), replay determinism check, quick AI benchmark | `core-test-logs` artifact |
+| `core-tests` | `swift build`, `swift test` (20 tests: physics, rules, AI, league, career, transfers, events), replay determinism check, quick AI benchmark | `core-test-logs` artifact; benchmark tables as run notices |
 | `ios-ipa` | `xcodebuild` Release, unsigned, `generic/platform=iOS`, arm64; checks the bundle (metallib, JSON data, Assets.car, arm64 slice); packages the IPA | **`Velora-unsigned-ipa`** artifact: `Velora-unsigned.ipa`, `Velora-unsigned.app.zip`, `SHA256SUMS.txt` |
+| `simulator-launch` | Builds for the iOS Simulator, launches the app, auto-starts an 11v11 match and checks it plays, runs the goal camera, opens Career, Transfers and Events | Screenshots on the `ci-screenshots` branch and as an artifact; log lines as run notices |
 
 The IPA job doesn't wait for the tests. If the app compiles, you get an IPA even when a test fails.
+
+To see the latest screenshots without downloading anything, open the `ci-screenshots` branch on GitHub. They are taken in portrait orientation, so rotate them to view.
 
 ## 3. Download the IPA
 
@@ -60,7 +63,7 @@ The app needs iOS 18.0 or later and runs in landscape only.
 
 ## 5. If the build fails
 
-This project has never been compiled before (it was written on Windows), so the first run may hit Swift compiler errors. When a job fails:
+All three jobs have passed on every push since December 2026. If a later change breaks one:
 
 1. Open the failed run. The **Summary** page lists the first compiler errors.
 2. Download the `xcodebuild-log` or `core-test-logs` artifact.

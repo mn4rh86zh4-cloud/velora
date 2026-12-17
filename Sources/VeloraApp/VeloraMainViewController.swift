@@ -135,6 +135,10 @@ public final class VeloraMainViewController: UIViewController {
     /// launch test cannot tap the Home menu) and prints heartbeat lines proving the simulation advances.
     private func handleAutomationLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
+        // CI reads these log lines while the app is still running, so write each line out as soon as it is printed
+        if args.contains(where: { $0.hasPrefix("-Velora") }) {
+            setvbuf(stdout, nil, _IOLBF, 0)
+        }
         // `-VeloraShowScreen career|transfers|events` opens a menu screen (with a demo season 3 rounds in when no
         // career is saved) so CI can screenshot it
         if let screenIndex = args.firstIndex(of: "-VeloraShowScreen"), screenIndex + 1 < args.count, clubs.count >= 2 {

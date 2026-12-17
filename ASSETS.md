@@ -9,8 +9,8 @@ All assets bundled in **VELORA • Football in Motion** are **100% original, fir
 | Asset Path / Generator | Category | Author | Source / Pipeline | License | Status |
 |---|---|---|---|---|---|
 | `Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` | Brand Icon (`1024×1024`) | Velora Technical Art | Original Split-V Warm Ivory (`#F4EFE6`) & Burnished Copper (`#C87544`) monogram on Deep Midnight Blue (`#0A1122`) | First-Party Original (MIT / Project License) | **Completed** |
-| `Resources/Assets.xcassets/badge_*.imageset/*.png` & `VeloraBadgeRenderer` | 8 Club Emblems | Velora Technical Art | Original geometric vector crest silhouettes rendered via CoreGraphics & offline PNG rasterizer | First-Party Original (MIT / Project License) | **Completed** |
-| `Resources/Data/clubs_and_rosters.json` | 8 Clubs & 144 Fictional Athletes | Velora Game Design | Hand-crafted club identities, tactical profiles, non-clashing kits, and 144 fictional athletes (`18` per club) | First-Party Original (MIT / Project License) | **Completed** |
+| `Resources/Assets.xcassets/badge_*.imageset/*.png` & `VeloraBadgeRenderer` | 16 Club Emblems (8 as PNG assets, all 16 drawn in code) | Velora Technical Art | Original geometric vector crest silhouettes rendered via CoreGraphics & offline PNG rasterizer | First-Party Original (MIT / Project License) | **Completed** |
+| `Resources/Data/clubs_and_rosters.json` | 16 Clubs & 288 Fictional Athletes | Velora Game Design | Original club identities, tactical profiles, non-clashing kits, and 288 fictional athletes (`18` per club; the 144 for clubs 9–16 generated with a fixed seed and checked against a blocklist of real players' surnames) | First-Party Original (MIT / Project License) | **Completed** |
 | `Resources/Data/skill_moves.json` | 8 Skill Move Definitions | Velora Gameplay Engineering | Editable biomechanical timing, entry speeds, preferred-foot mirroring, contact timestamps & tackle windows | First-Party Original (MIT / Project License) | **Completed** |
 | `Resources/Data/localization.json` | Trilingual UI Strings (`en`, `fr`, `ar`) | Velora UX Team | Original English, French, and RTL Arabic football editorial localization | First-Party Original (MIT / Project License) | **Completed** |
 | `Shaders/VeloraShaders.metal` | Metal 3 GPU Shaders | Velora Graphics Engineering | 4-bone GPU vertex skinning, cloth micro-normal & skin lighting, SDF pitch turf + contact shadows, instanced crowd, deformed goal net, sharpening upscaler | First-Party Original (MIT / Project License) | **Completed** |
@@ -29,9 +29,9 @@ All assets bundled in **VELORA • Football in Motion** are **100% original, fir
 
 ---
 
-## 3. Eight Original Fictional Clubs & Kit Contrast Verification
+## 3. Sixteen Original Fictional Clubs & Kit Contrast Verification
 
-Every club pairing (`8 × 7 = 56` combinations) is verified automatically by `KitContrastChecker.resolveMatchKits` (`VeloraModels.swift` & `VeloraPhysicsAndRulesTests.swift`) across both standard and **High Contrast** accessibility modes, guaranteeing clash-free Home, Away, and Goalkeeper kits.
+Every club pairing (`16 × 15 = 240` combinations) is verified automatically by `KitContrastChecker.resolveMatchKits` (`VeloraModels.swift` & `VeloraPhysicsAndRulesTests.swift`) across both standard and **High Contrast** accessibility modes, guaranteeing clash-free Home, Away, and Goalkeeper kits.
 
 | Code | Club Name | Crest Silhouette | Home Kit | Away Kit | GK Kit | Base Formation |
 |---|---|---|---|---|---|---|
@@ -43,11 +43,19 @@ Every club pairing (`8 × 7 = 56` combinations) is verified automatically by `Ki
 | `VDC` | **Veridian Crown** | Emerald three-leaf spire on diamond escutcheon | `#165C3E` Forest Emerald / `#C8A252` Gold solid | `#F3EDE0` Champagne / `#165C3E` Pine sash | `#8F5CF6` Violet | `4-2-3-1` |
 | `SLR` | **Solstice Reyes** | Ochre sunburst wheel framing twin pillars | `#D4882A` Saffron Ochre / `#14264C` Cobalt halves | `#14264C` Cobalt / `#FAF3E3` Cream pinstripes | `#FF6B57` Coral | `4-3-3` |
 | `BMH` | **Brumeux Harbor** | Silver anchor-compass rose in octagonal crest | `#2C3B4D` Steel Slate / `#7CD4E8` Ice Cyan band | `#F0F4F7` Fog White / `#6E1D35` Claret | `#F5C531` Signal Gold | `5-3-2` |
+| `KSH` | **Kestrel Heights** | Heron double wave crest, `#2F7FC1` / `#F4EFE6` | `#3D8FD1` Plateau Sky (chest band) | `#2A2F3A` Slate Gust (solid) | `#F2A93B` Amber Kite | `4-4-2` |
+| `EMC` | **Ember Coast United** | Anvil hex shield crest, `#14161C` / `#E0561F` | `#E0561F` Molten Stripe (vertical stripes) | `#E8DCC4` Ash Sand (solid) | `#3FD0E8` Cinder Cyan | `4-3-3` |
+| `LMP` | **Lumen Park** | Sunburst pillars crest, `#1E2A24` / `#8BC34A` | `#8BC34A` Greenhouse Lime (chest band) | `#EEF3EA` Frosted Pane (pinstripes) | `#9B4BD8` Violet Prism | `4-2-3-1` |
+| `ORV` | **Orchard Vale Athletic** | Cedar open arch crest, `#C62828` / `#F2F0EA` | `#F2F0EA` Blossom White (chest band) | `#C62828` Pressed Apple (solid) | `#2E7D4F` Moss Keeper | `4-3-3` |
+| `AUR` | **Aurelia SC** | Spire diamond crest, `#16171B` / `#D4AF37` | `#16171B` Onyx Gilt (pinstripes) | `#D4AF37` Gold Leaf (solid) | `#C2185B` Ruby Vault | `4-2-3-1` |
+| `TDR` | **Tidewater Rovers** | Compass octagon crest, `#B0175A` / `#F4EFE6` | `#B0175A` Coral Tide (diagonal sash) | `#E9F4F1` Sea Foam (solid) | `#C6E23A` Kelp Lime | `3-4-3` |
+| `FRF` | **Frostfjord FK** | Lighthouse circle crest, `#1F3E8C` / `#F5D02B` | `#F5D02B` Midnight Sun (solid) | `#1F3E8C` Polar Night (halves) | `#21B5A4` Aurora Teal | `5-3-2` |
+| `GRB` | **Granite Bay** | Dune lozenge crest, `#6E7681` / `#2EC4D6` | `#6E7681` Hewn Granite (halves) | `#2EC4D6` Lagoon (solid) | `#FF8A1F` Signal Orange | `4-4-2` |
 
 ---
 
 ## 4. Naming Availability Audit Note
 
 - **Working Title**: `VELORA` (*Velora • Football in Motion*), bundle identifier `com.velora.football`.
-- **Fictional Clubs & Stadiums**: All 8 club names (`Port Azur FC`, `Sirocco Vale`, `Atlas Bloom`, `Northmere Athletic`, `Caldera Forge`, `Veridian Crown`, `Solstice Reyes`, `Brumeux Harbor`) and 144 athlete names were synthesized specifically for fictional world-building without referencing FIFA, UEFA, Premier League, LaLiga, or real registered football clubs.
+- **Fictional Clubs & Stadiums**: All 16 club names (`Port Azur FC`, `Sirocco Vale`, `Atlas Bloom`, `Northmere Athletic`, `Caldera Forge`, `Veridian Crown`, `Solstice Reyes`, `Brumeux Harbor`, `Kestrel Heights`, `Ember Coast United`, `Lumen Park`, `Orchard Vale Athletic`, `Aurelia SC`, `Tidewater Rovers`, `Frostfjord FK`, `Granite Bay`) and 288 athlete names were synthesized specifically for fictional world-building without referencing FIFA, UEFA, Premier League, LaLiga, or real registered football clubs.
 - **Pre-Release Gate**: Before commercial App Store publication, execute a formal USPTO / EUIPO / WIPO Nice Class 9 & Class 41 trademark clearance search on `VELORA` in all target distribution territories.

@@ -19,7 +19,7 @@
 - **Complete Progression & Modes**:
   - **First Playable 1v1 Slice** (diagonal pass -> cut inside -> curved finesse shot around keeper in `< 20 s`, Instant Reset, and Slow-Motion `0.5x / 0.25x` Debug Camera with 3D contact markers).
   - **Cushion Turn 3-Pass Drill**, **8 Skill Move Tutorials**, and **3v3 Tactical Scrimmage**.
-  - **Full 11v11 Quick Match (friendlies) & Eight-Club Knockout Cup** on a `105 × 68 m` pitch (`3 / 5 / 8 min`, two halves, stoppage time, up to 5 substitutions, continuous fatigue, full-ball goal-line technology inside frame, pass-release offside with involvement check, fouls, `3.0 s` referee advantage, yellow/red cards, throw-ins, corners, goal kicks, free kicks, penalties, and ABAB + sudden-death penalty shootouts).
+  - **Full 11v11 Quick Match (friendlies between any of the 16 clubs) & Eight-Club Knockout Cup** (8 clubs drawn from the 16, yours always included) on a `105 × 68 m` pitch (`3 / 5 / 8 min`, two halves, stoppage time, up to 5 substitutions, continuous fatigue, full-ball goal-line technology inside frame, pass-release offside with involvement check, fouls, `3.0 s` referee advantage, yellow/red cards, throw-ins, corners, goal kicks, free kicks, penalties, and ABAB + sudden-death penalty shootouts).
   - **Manager Career**: pick any of the **16 original clubs** and run a league season (home-and-away for up to 10 clubs, a 15-round single round-robin for 16) with a live table, top scorers, form guide, board target set from your squad's strength rank, morale that lifts or drags simulated results, a **transfer market** (buy from AI clubs, sell to the club with room; squads 16–25, last keeper protected, two-tap confirm), prize money and title count rolling into the next season. Play each fixture or simulate the round.
   - **Offline Events**: 8 scenario challenges (late comebacks, ten men, rain derby, clean sheet, hat-trick hunt, Master-level masterclass) that start the engine mid-match with the right score, clock, weather and red cards, rewarding stars once.
   - **Lineups that respect positions**: starters are placed in the formation slot that fits them; kickoffs after goals and at half-time keep substitutes on, sent-off players off, and carry stamina and bookings (half-time restores 30%).
@@ -102,11 +102,13 @@ swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_re
 
 ### ٢. بناء الحزمة غير الموقّعة (`Velora-unsigned.ipa`) عبر GitHub Actions
 ١. ارفع المستودع بالكامل (بما في ذلك المجلد المخفي `.github/workflows/unsigned.yml`) إلى حسابك على **GitHub**.
-٢. انتقل إلى تبويب **Actions** واختر سير العمل **Velora Unsigned iOS Build & Simulation Gate** ثم اضغط **Run workflow**.
+٢. يبدأ البناء تلقائياً عند كل رفع إلى الفرع `main`. ولتشغيله يدوياً، انتقل إلى تبويب **Actions** واختر سير العمل **Velora Unsigned iOS IPA** ثم اضغط **Run workflow**.
 ٣. بعد اكتمال البناء، حمّل حزمة المخرجات التي تحتوي على:
    - `Velora-unsigned.app.zip`
    - `Velora-unsigned.ipa` (بداخله `Payload/Velora.app` بمعمارية `arm64`)
    - `SHA256SUMS.txt` (بصمات التحقق الرقمية)
+
+   تجد الحزمة في قسم **Artifacts** باسم `Velora-unsigned-ipa`. كما يشغّل سير العمل اللعبة في محاكي iPhone ويحفظ لقطات الشاشة (الصفحة الرئيسية، مباراة، كاميرا الهدف، المسيرة، سوق الانتقالات، التحديات) في الفرع `ci-screenshots`.
 
 ### ٣. توقيع اللعبة وتثبيتها على جهاز iPhone (التوقيع الإلزامي)
 > **تنبيه هام**: الحزم غير الموقّعة (`Unsigned IPA`) تتطلب توقيعاً رقمياً وملف تعريف صلاحيات (Provisioning) صالحاً قبل التثبيت على أجهزة iOS الفعلية. لا تقم أبداً برفع مفاتيح التوقيع أو الشهادات السرية إلى المستودع.
