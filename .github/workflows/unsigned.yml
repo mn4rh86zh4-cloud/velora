@@ -319,8 +319,11 @@ jobs:
           xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$PWD/shots/app-goalcam.err" "$UDID" "$BUNDLE_ID" -VeloraAutoStart fullMatch -VeloraGoalCameraAt 5
           # The app logs each camera stage; screenshot as soon as it does (close-up lasts 1.8 s, replay 2.4 s)
           wait_for() { for i in $(seq 1 100); do grep -q "$1" "$OUT" 2>/dev/null && return 0; sleep 0.2; done; echo "::warning title=goalcam::no '$1' log line within 20 s"; return 1; }
-          wait_for "VELORA_GOALCAM t=+0.5s" && xcrun simctl io "$UDID" screenshot shots/07-goal-closeup.png
-          wait_for "VELORA_GOALCAM t=+2.6s" && xcrun simctl io "$UDID" screenshot shots/08-goal-replay.png
+          stamp() { python3 -c "import time; print('VELORA_SHOT $1 wall=%.2f' % time.time())" >> shots/goalcam-timing.txt; }
+          wait_for "VELORA_GOALCAM t=+0.5s" && { stamp "07 requested"; xcrun simctl io "$UDID" screenshot shots/07-goal-closeup.png; stamp "07 saved"; }
+          wait_for "VELORA_GOALCAM t=+2.6s" && { stamp "08 requested"; xcrun simctl io "$UDID" screenshot shots/08-goal-replay.png; stamp "08 saved"; }
+          sleep 3
+          cat shots/goalcam-timing.txt; grep "VELORA_CAMTRACE" "$OUT" || true
           if ! pgrep -fl "$APP_NAME.app/$APP_NAME" ; then
             echo "::error title=goalcam::Velora crashed during the goal camera sequence"
             exit 1
@@ -344,7 +347,7 @@ jobs:
         if: always()
         run: |
           {
-            grep -h "VELORA_" shots/app-home.out shots/app-match.out shots/app-goalcam.out shots/app-career.out shots/app-transfers.out shots/app-events.out 2>/dev/null
+            grep -h "VELORA_" shots/app-home.out shots/app-match.out shots/app-goalcam.out shots/goalcam-timing.txt shots/app-career.out shots/app-transfers.out shots/app-events.out 2>/dev/null | grep -v CAMTRACE
             echo "--- stderr (tail)"
             tail -n 6 shots/app-match.err shots/app-home.err 2>/dev/null
           } | head -40 > launch.txt || true

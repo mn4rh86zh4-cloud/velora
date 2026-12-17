@@ -183,6 +183,15 @@ public final class VeloraMainViewController: UIViewController {
                                          delay, cam.eyePosition.x, cam.eyePosition.y, cam.eyePosition.z, "\(cam.mode)"))
                         }
                     }
+                    // Camera trace with wall-clock time, so CI can tell which camera each screenshot caught
+                    for step in 0...16 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Double(step) * 0.3) { [weak self] in
+                            guard let cam = self?.renderer?.camera, let eng = self?.matchEngine else { return }
+                            print(String(format: "VELORA_CAMTRACE wall=%.2f clock=%.2f mode=%@ eye=(%.1f,%.1f,%.1f)",
+                                         Date().timeIntervalSince1970, eng.elapsedMatchSeconds, "\(cam.mode)",
+                                         cam.eyePosition.x, cam.eyePosition.y, cam.eyePosition.z))
+                        }
+                    }
                 }
             }
             for second in [3.0, 6.0, 9.0, 12.0] {
