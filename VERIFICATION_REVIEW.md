@@ -97,14 +97,14 @@ Categories marked — weren't rated in the first review (it rated data and asset
 |---|---:|---:|---|
 | Ambition / scope | 9 | 9 | Unchanged: real ball physics, offside at pass release, delayed-observation AI, Metal, EN/FR/AR |
 | Code organization | 7 | 7 | Deterministic, testable core; `MatchEngine.swift` and the main view controller are still very large |
-| Visuals | — | 5.5 | The broadcast view looks good: full stadium, animated crowd, LED boards, floodlights, 4× MSAA. The goal close-up shows the weak spot: players are mannequin-like, with elongated heads, dome-shaped hair, thin tube arms and small facial features |
+| Visuals | — | 7.0 | Broadcast view looks sharp (full stadium, animated crowd, LED boards, floodlights, 4× MSAA). After Phase 12 (Run 25, `c632d7a` / `aa65455`), the goal close-up shows sculpted 3D heads at `1/7.3` proportions, distinct chin/jaw/neck separation, compact 3D volumetric hair across 8 styles, readable anti-aliased faces, and muscular shoulders/arms/hands — while cutting LOD 0/1 triangle counts by 28%/22%. Still procedural stylized athletes rather than scanned/mocap AAA models |
 | Content | — | 7 | 16 original clubs, friendlies, cup, league career with transfers and seasons, 8 events, training and skill tutorials |
 | Gameplay / AI | — | 6.5 | Plays a coherent match; difficulty shows mainly in defence; shot volume is modest |
 | Proven to work | 1 | 7 | Builds, passes tests and runs in the simulator on every push; not yet measured on a real iPhone |
 | Documentation honesty | 5 | 8 | Reports now quote CI numbers and say what is unmeasured |
-| **Overall** | **5 / 10** | **7 / 10** | A real, playable offline football game with a career mode. Not yet at the level of big-studio mobile football games |
+| **Overall** | **5 / 10** | **7.5 / 10** | A real, playable offline football game with a career mode and clean stylized 3D character models. Still needs real iPhone XS Max 60 fps telemetry and higher AI attacking volume |
 
-**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; sculpted character models with real head and body proportions (the biggest visible gap, obvious in the goal close-up) and motion-captured or hand-keyed animation; commentary; and a larger AI benchmark (30+ matches per level) with clear wins for each step up in difficulty. None of these can be produced or proven on this Windows machine.
+**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; higher AI attacking volume in a larger benchmark (10–30+ matches per level) with clear wins for each step up in difficulty; motion-captured or hand-keyed character animation; and match commentary. Real-device telemetry cannot be produced on this Windows machine.
 
 ### Roast, round two 🔥
 

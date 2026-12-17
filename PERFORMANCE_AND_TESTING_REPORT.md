@@ -77,18 +77,6 @@ What the numbers show:
 
 Changes behind these numbers (all in `TacticalAI.swift`, each with a regression test where it fixed a bug): passes aimed where the receiver will be, safe outlets under pressure, final-third drive, triangle support and 4 m spacing, loose-ball recovery, closing down a stationary carrier, and longer-range shooting for good strikers with half-blocked lanes no longer ruling a shot out.
 
----|---:|---:|---:|---:|---:|---:|---|
-| **Academy** | `550 ms` (`33 ticks`) | `2` | `8.57` | `41.8%` | `0.80` | `0.73` | `11–7–12` |
-| **Club** | `400 ms` (`24 ticks`) | `4` | `10.50` | `62.8%` | `1.23` | `0.90` | `7–9–14` |
-| **Pro** | `285 ms` (`17 ticks`) | `6` | `11.37` | `57.8%` | `1.73` | `1.40` | `12–9–9` |
-| **Elite** | `200 ms` (`12 ticks`) | `9` | `12.67` | `64.3%` | `1.80` | `1.23` | `14–7–9` |
-| **Master** | `150 ms` (`9 ticks`) | `12` | `11.80` | `64.7%` | `1.93` | `1.60` | `12–3–15`* |
-
-*\*Note on Evidence-Driven Tuning Iterations*:
-- **Pass 1 Finding**: Sorting pass candidates purely by distance caused `Elite (9 opts)` and `Master (12 opts)` to include unpressured deep defenders whose safety score outweighed `18–22 m` box shots (`0.07` shots/match).
-- **Pass 2 Fix**: Added forward-progression candidate weighting, final-third backpass penalty, central penalty-box shot utility bonus, and active off-ball receiver checking toward incoming pass rays—raising pass completion from `~53%` to `62%–72%` and monotonic shot generation from `0.80` (`Academy`) up to `1.93` (`Master`).
-- **Pass 3 Fix**: Added Center-Back wide-trap discipline (`wideCBPenalty` keeping CBs anchored in the central goal corridor during 2-man wide pressing traps) and `0.28 s` minimum post-reception composure in `TacticalAI.swift` so `Master`'s `150 ms` perception never rushes one-touch clearances under own-box pressure.
-
 ---
 
 ## 4. iPhone XS Max (A12 Bionic) Performance Engineering Architecture
@@ -97,7 +85,10 @@ Changes behind these numbers (all in `TacticalAI.swift`, each with a regression 
 - **Internal 3D Render Target**: Starts at **`1280 × 592`** (`19.5:9` aspect match for XS Max `2688 × 1242`), upscaled via a single fullscreen contrast-adaptive sharpening pass while the UIKit HUD renders at full native `@3x` Retina resolution.
 - **TBDR Bandwidth Optimization**: Offscreen 3D depth buffer uses `.storageMode = .memoryless` on Apple A12 GPU tile memory, eliminating depth DRAM read/write traffic.
 - **GPU Skinning, 3-Tier LOD & Instancing**:
-  - All 22 athletes use 4-bone GPU vertex skinning (`athleteSkinnedVertex`) with distance-switched LODs (`Tier 0 < 18 m`, `Tier 1 18–44 m`, `Tier 2 > 44 m`).
+  - All 22 athletes use 4-bone GPU vertex skinning (`athleteSkinnedVertex` with exact inverse-transpose normal scaling) and distance-switched LODs (`Tier 0 < 18 m`, `Tier 1 18–44 m`, `Tier 2 > 44 m`). Per-athlete triangle counts after the Phase 12 sculpted head + 3D volumetric hair + contoured limb overhaul:
+    - **LOD 0** (`< 18 m`): `8,080` → **`5,800` triangles** (`-28.2%`)
+    - **LOD 1** (`18–44 m`): `3,408` → **`2,660` triangles** (`-21.9%`)
+    - **LOD 2** (`> 44 m`): `1,092` → **`1,306` triangles** (`+19.6%`)
   - The whole seated crowd (per-fan skin, hair, waving arms and scarves animated in the vertex shader) draws in **1 instanced draw call** (`instancedCrowdVertex`).
   - Pitch markings and 22-athlete + ball contact shadows evaluate analytically in `pitchTurfFragment` without expensive multi-cascade shadow-map passes.
   - Weather rain streaks use a fixed `96`-element pre-allocated struct array (`particlePool`) with zero per-frame heap allocations.
@@ -113,13 +104,13 @@ Changes behind these numbers (all in `TacticalAI.swift`, each with a regression 
 
 ### Measured in the CI simulator (not an A12)
 
-The simulator launch test prints the governor's view every 3 s (`VELORA_FRAME` lines in the run notices). Run 17, commit `318a8c5`, 11v11 match with the full crowd:
+The simulator launch test prints the governor's view every 3 s (`VELORA_FRAME` lines in the run notices). Latest verification on Run 25 (commit `c632d7a`, after the sculpted 3D character & hair overhaul, 11v11 match with full crowd; core simulation CPU measured at `26.3 µs/tick` in `core-tests`):
 
 | Moment | CPU+GPU work per frame | Display interval | Crowd | Shadows | 3D resolution |
 |---|---:|---:|---:|---:|---|
-| Open play, 3–12 s | 1.5–2.1 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
-| During a screenshot capture | 5.8 ms | 19.46 ms | 80% | 22 | 1280 × 592 |
-| 3 s later | 2.9 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
+| Open play, 3–12 s (Run 25, `c632d7a`) | 1.53–2.04 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
+| During a screenshot capture (Run 17, `318a8c5`) | 5.8 ms | 19.46 ms | 80% | 22 | 1280 × 592 |
+| 3 s later (Run 17, `318a8c5`) | 2.9 ms | 16.67 ms | 100% | 22 | 1280 × 592 |
 
 The simulator renders with the host Mac's GPU, so these figures say nothing exact about an A12. They do show two things: the game's own per-frame work is a small fraction of the 16.7 ms budget, and the governor now lowers quality under real load and restores it once the load passes, instead of degrading permanently.
 

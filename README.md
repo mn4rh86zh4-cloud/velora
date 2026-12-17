@@ -26,7 +26,7 @@
   - Checksummed `VeloraPersistenceManager` saving Cup, Career and Event progress after every match, handling app interruptions, and safely recovering from corrupted save files.
 - **A12 Bionic 60 FPS Metal Renderer & Trilingual UX (`EN / FR / AR` RTL)**:
   - Starts at `1280 × 592` internal 3D resolution with **4× MSAA** (memoryless tile storage) and contrast-adaptive sharpening upscale to native Retina HUD, 3-tier distance LOD, 4-bone GPU vertex skinning, SDF pitch lines + analytical contact shadows, and optional `30 FPS` Battery Saver mode.
-  - Players: dome-capped rounded limbs and head, procedural faces (eyes, brows, nose, lips, ears, subsurface skin), 8 hairstyles with strand shading, stubble and beards seeded per player.
+  - Players: sculpted 3D heads with `1/7.3` head-to-body proportions, brow/cheekbone/nose/chin/jawline/ear geometry, 3D volumetric per-style hair caps (8 hairstyles with strand/curl/wave shading and club-secondary headbands), muscular athletic torso/deltoids/arms/calves, contoured hands, and `fwidth`-anti-aliased facial detail (eyes, brows, lips, stubble, beards) seeded per player across 3 LODs (`5,800` / `2,660` / `1,306` triangles).
   - Stadium: GPU-instanced seated crowd with per-fan skin/hair variety, waving arms and scarves, club-colour seat rows, animated LED advertising boards, lit roof edges, dugouts and corner flags.
   - Broadcast presentation: a sideline camera that follows play, a front-on close-up of the scorer after goals, an instant replay from behind the goal line, and hard cuts between them.
   - Quality governor measures real CPU and GPU time per frame and only then trims crowd density, shadows and resolution, restoring them when there is headroom.

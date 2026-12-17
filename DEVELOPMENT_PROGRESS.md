@@ -56,3 +56,11 @@
 - [x] CI launch test logs measured frame cost (1.5–2.1 ms per frame in the simulator, full quality held) and screenshots the goal close-up and replay, waiting for the app's own log lines because the simulator's screenshot tool can lag by up to 15 s.
 - [x] Reports rewritten from CI evidence; overall re-rating 7/10 (see `VERIFICATION_REVIEW.md` §7).
 
+### Phase 12: Sculpted 3D Character Models, Volumetric Hair & Proportion Overhaul — COMPLETED
+- [x] Replaced elongated capsule heads in `VeloraMeshAndBadges.swift` with a parametric sculpted 3D skull/face mesh (`sculptedHeadPoint`, exact `z ∈ [0..1]` with brow ridge, eye-socket recesses, cheekbones, 3D nose, lip cushion, chin boss, mandible/jawline, and 3D ears) and finite-difference surface normals.
+- [x] Re-anchored `VeloraSkinningPalette` to classical `1/7.3` head-to-body proportions (`headHeight = H / 7.3`), raised jersey collar, set the slimmer neck (`0.033*H`) back beneath the rear-center skull base for clean jaw/chin separation, softened deltoid/shoulder transition, added contoured athletic torso/arms/calves and flattened palms with thumbs, and aimed the Home-screen kneeling player's hands directly onto the boot laces.
+- [x] Added dedicated 3D volumetric hair cap geometry (`MAT_HAIR`, bound to `.hairCrown`) matched to the head's radial slices, paired with per-style 3D vertex sculpting across all 8 `HairStyleType` variants and strand/curl/wave/headband shading in `VeloraShaders.metal`; fixed `athleteSkinnedVertex` normal transformation to exact inverse-transpose scaling.
+- [x] Reduced high/medium-detail per-athlete triangle budget while improving silhouette fidelity: **LOD 0** `8,080 -> 5,800` tris (`-28.2%`), **LOD 1** `3,408 -> 2,660` tris (`-21.9%`), **LOD 2** `1,092 -> 1,306` tris (`+19.6%`).
+- [x] Verified in GitHub Actions Run #25 (commit `c632d7a`): all 3 jobs (`core-tests`, `ios-ipa`, `simulator-launch`) passed; rotated `ci-screenshots` (`aa65455`) confirmed clean close-up face/jaw/hair/shoulder proportions (`07-goal-closeup.png`), kneeling Home silhouette (`01-home.png`), and shimmer-free broadcast play (`02-match-6s.png`), with simulator frame work measured at `1.53–2.04 ms` at full quality (`1280 × 592`, 100% crowd, 22 shadows).
+
+
