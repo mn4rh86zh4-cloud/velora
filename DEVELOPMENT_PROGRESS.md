@@ -49,3 +49,10 @@
 - [x] Renderer: the quality governor now measures CPU + GPU frame cost; it previously read the vsync interval (always ~16.7 ms) and kept lowering crowd, shadows and resolution on every device.
 - [x] AI: passes lead the receiver by travel time, safe outlets under pressure, final-third drive; pass completion 59–65% -> 62–66% in the paired benchmark.
 
+### Phase 11: Camera, Stadium Sight Lines & CI Evidence — COMPLETED
+- [x] Main-stand roof raised to 23 m: the broadcast camera used to rise above it whenever play was in the near third of the pitch, hiding the ball (23% of sampled ball positions). Sight lines checked numerically against every stand, board, dugout and goal.
+- [x] Goal close-up films the scorer from the front at eye height and stays between the touchline and the dugouts; replay camera behind the goal line; changes between broadcast, close-up and replay are hard cuts.
+- [x] Transfer market: affordable players first, at most two per club, same list on every launch.
+- [x] CI launch test logs measured frame cost (1.5–2.1 ms per frame in the simulator, full quality held) and screenshots the goal close-up and replay, waiting for the app's own log lines because the simulator's screenshot tool can lag by up to 15 s.
+- [x] Reports rewritten from CI evidence; overall re-rating 7/10 (see `VERIFICATION_REVIEW.md` §7).
+

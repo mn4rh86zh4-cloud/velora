@@ -28,6 +28,7 @@
   - Starts at `1280 × 592` internal 3D resolution with **4× MSAA** (memoryless tile storage) and contrast-adaptive sharpening upscale to native Retina HUD, 3-tier distance LOD, 4-bone GPU vertex skinning, SDF pitch lines + analytical contact shadows, and optional `30 FPS` Battery Saver mode.
   - Players: dome-capped rounded limbs and head, procedural faces (eyes, brows, nose, lips, ears, subsurface skin), 8 hairstyles with strand shading, stubble and beards seeded per player.
   - Stadium: GPU-instanced seated crowd with per-fan skin/hair variety, waving arms and scarves, club-colour seat rows, animated LED advertising boards, lit roof edges, dugouts and corner flags.
+  - Broadcast presentation: a sideline camera that follows play, a front-on close-up of the scorer after goals, an instant replay from behind the goal line, and hard cuts between them.
   - Quality governor measures real CPU and GPU time per frame and only then trims crowd density, shadows and resolution, restoring them when there is headroom.
   - Deep Midnight Blue (`#0A1122`), Warm Ivory (`#F4EFE6`), and Burnished Copper (`#C87544`) UI opening on a live 3D floodlit player tightening a boot, with live formation preview in Squad & Tactics and full **Arabic RTL** menu layout.
 

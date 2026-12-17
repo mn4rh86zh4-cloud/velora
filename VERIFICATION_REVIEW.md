@@ -86,7 +86,7 @@ Everything in this section comes from GitHub Actions runs on `macos-15` / Xcode 
 ### Bugs found by looking at the screenshots (all fixed, with tests where the logic is testable)
 
 - The broadcast camera rose above the main-stand roof whenever play was in the near third of the pitch, so the roof hid the ball and most of the screen (23% of sampled ball positions). Present since the first version. Roof raised to 23 m; the camera's sight lines were rechecked against all stadium geometry.
-- The goal close-up camera could end up inside the new dugouts. It is now kept between the touchline and the dugouts, and camera changes are hard cuts instead of flying through the stands.
+- The goal close-up camera could end up inside the new dugouts. It is now kept between the touchline and the dugouts, films the scorer from the front so the face is in shot, and camera changes are hard cuts instead of flying through the stands. A CI probe screenshots the close-up and the replay on every push.
 - Cup and league ties drawn away handed the user the opponent's team. Kickoffs after goals and at half-time brought sent-off players back, undid substitutions and refilled stamina. Starters were placed by roster order, not position. The quality governor read the vsync interval and kept lowering quality on every device. The transfer market listed only players the user couldn't afford, and its order changed on every launch.
 
 ### Rating now
@@ -97,19 +97,19 @@ Categories marked — weren't rated in the first review (it rated data and asset
 |---|---:|---:|---|
 | Ambition / scope | 9 | 9 | Unchanged: real ball physics, offside at pass release, delayed-observation AI, Metal, EN/FR/AR |
 | Code organization | 7 | 7 | Deterministic, testable core; `MatchEngine.swift` and the main view controller are still very large |
-| Visuals | — | 6 | Faces, hair, rounded bodies, an animated crowd and 4× MSAA. Still procedural characters, not scanned faces or motion capture |
+| Visuals | — | 5.5 | The broadcast view looks good: full stadium, animated crowd, LED boards, floodlights, 4× MSAA. The goal close-up shows the weak spot: players are mannequin-like, with elongated heads, dome-shaped hair, thin tube arms and small facial features |
 | Content | — | 7 | 16 original clubs, friendlies, cup, league career with transfers and seasons, 8 events, training and skill tutorials |
 | Gameplay / AI | — | 6.5 | Plays a coherent match; difficulty shows mainly in defence; shot volume is modest |
 | Proven to work | 1 | 7 | Builds, passes tests and runs in the simulator on every push; not yet measured on a real iPhone |
 | Documentation honesty | 5 | 8 | Reports now quote CI numbers and say what is unmeasured |
 | **Overall** | **5 / 10** | **7 / 10** | A real, playable offline football game with a career mode. Not yet at the level of big-studio mobile football games |
 
-**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; motion-captured or hand-keyed animation and sculpted character art; commentary; and a larger AI benchmark (30+ matches per level) with clear wins for each step up in difficulty. None of these can be produced or proven on this Windows machine.
+**What a 10 would still need:** a 20-minute session on an iPhone XS Max showing a steady 60 fps with no thermal throttling; sculpted character models with real head and body proportions (the biggest visible gap, obvious in the goal close-up) and motion-captured or hand-keyed animation; commentary; and a larger AI benchmark (30+ matches per level) with clear wins for each step up in difficulty. None of these can be produced or proven on this Windows machine.
 
 ### Roast, round two 🔥
 
 - The game finally compiles, and its first act was hiding the ball behind its own roof. Velora: the only football game with a restricted-view seat in the broadcast camera.
-- The new dugouts were so realistic that the goal camera went and sat in one.
+- The new dugouts were so realistic that the goal camera went and sat in one. Then it filmed the scorer's back. Once it finally turned around, it revealed the scorer's face: a shop mannequin with a beehive.
 - For a while the transfer market listed only players you couldn't afford. Realistic, at least.
 - The quality governor spent its whole life lowering the graphics because the screen refreshed on time. It was punishing the game for being punctual.
 - Master AI went unbeaten, then lost a game the next run. Six-match samples: where every result is a trend.
