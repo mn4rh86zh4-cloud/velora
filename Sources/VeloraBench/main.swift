@@ -61,8 +61,8 @@ enum VeloraBenchCLI {
         // 2. Seeded Tactical Scenarios (Wing Attacks, Counterattacks, Low Blocks, 1v1s) across all 5 Difficulties
         runSeededScenarioProbes(clubs: clubs, skills: skills)
 
-        // 3. 30 Paired Matches Per Difficulty (15 home + 15 away with swapped sides & identical seeds against Baseline Pro)
-        let pairedCount = args.contains("--quick") ? 6 : 30
+        // 3. Paired Matches Per Difficulty (12 in --quick, 30 in full mode; equal home + away with swapped sides & identical seeds vs Baseline Pro)
+        let pairedCount = args.contains("--quick") ? 12 : 30
         runPairedDifficultyBenchmark(pairedMatchesPerDifficulty: pairedCount, clubs: clubs, skills: skills)
     }
 
@@ -175,8 +175,8 @@ enum VeloraBenchCLI {
         let pairs = max(2, pairedMatchesPerDifficulty / 2)
         let totalMatches = pairs * 2
         print("\n--- \(totalMatches) Paired Full 11v11 Matches Per Difficulty (Baseline Opponent: Pro, Swapped Home/Away Seeds) ---")
-        print("| Difficulty | Delay | Opts | Turnovers Forced | Pass Comp % | Shots/Match | Goals/Match | Opp Goals | W-D-L |")
-        print("|---|---:|---:|---:|---:|---:|---:|---:|---|")
+        print("| Difficulty | Delay | Opts | Turnovers | Pass % | Shots | Goals | G/Sh | Opp G | W-D-L |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
 
         for diff in AIDifficulty.allCases {
             var totalTurnoversForced = 0
@@ -249,8 +249,9 @@ enum VeloraBenchCLI {
 
             let m = Float(totalMatches)
             let passPct = totalPassesAttempted > 0 ? (Float(totalPassesCompleted) / Float(totalPassesAttempted)) * 100.0 : 0
+            let goalsPerShot = totalShots > 0 ? (Float(totalGoals) / Float(totalShots)) : 0
             print(String(
-                format: "| %-10s | %3d ms | %4d | %16.2f | %10.1f%% | %11.2f | %11.2f | %9.2f | %d-%d-%d |",
+                format: "| %-10s | %3d ms | %4d | %9.2f | %5.1f%% | %5.2f | %5.2f | %4.2f | %5.2f | %d-%d-%d |",
                 (diff.rawValue as NSString).utf8String!,
                 diff.observationDelayMs,
                 diff.candidateOptionCount,
@@ -258,6 +259,7 @@ enum VeloraBenchCLI {
                 passPct,
                 Float(totalShots) / m,
                 Float(totalGoals) / m,
+                goalsPerShot,
                 Float(totalOppGoals) / m,
                 wins, draws, losses
             ))

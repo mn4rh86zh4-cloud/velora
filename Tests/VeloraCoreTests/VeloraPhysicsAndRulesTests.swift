@@ -608,4 +608,72 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         XCTAssertTrue(persistence.didRecoverFromCorruptedSave, "Persistence manager must flag and safely recover from corrupted save file")
         XCTAssertEqual(recovered.stage, .quarterfinals)
     }
+
+    // MARK: - 11. AI Attacking Volume, Through-Ball Penetration & Final-Third Cutbacks
+
+    func testAIThroughBallAndFinalThirdCutbackSelection() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var ai = TeamAIController(teamIndex: 0, difficulty: .pro)
+        let pitch = PitchDimensions.regulation11v11
+        var rng = DeterministicRNG(seed: 0x12345678)
+
+        // Scenario A: Midfielder at x = +20m with an onside striker breaking at x = +31m ahead of a high line (CB at +32m, GK at +50m).
+        let midDef = clubs[0].roster[6]
+        let carrier = AthleteState(index: 6, teamIndex: 0, slotIndex: 6, definition: midDef, spawnPosition: Vec2(20.0, -2.0), facingYaw: 0)
+        let athletes: [ObservedAthleteSnapshot] = [
+            ObservedAthleteSnapshot(index: 0, teamIndex: 0, slotIndex: 0, position: Vec2(-49.0, 0), velocity: .zero, hipYaw: 0, isGoalkeeper: true, isSentOff: false),
+            ObservedAthleteSnapshot(index: 2, teamIndex: 0, slotIndex: 2, position: Vec2(6.0, 4.0), velocity: .zero, hipYaw: 0, isGoalkeeper: false, isSentOff: false),
+            ObservedAthleteSnapshot(index: 6, teamIndex: 0, slotIndex: 6, position: Vec2(20.0, -2.0), velocity: Vec2(3.0, 0), hipYaw: 0, isGoalkeeper: false, isSentOff: false),
+            ObservedAthleteSnapshot(index: 9, teamIndex: 0, slotIndex: 9, position: Vec2(31.0, 3.0), velocity: Vec2(7.0, 0), hipYaw: 0, isGoalkeeper: false, isSentOff: false),
+            ObservedAthleteSnapshot(index: 11, teamIndex: 1, slotIndex: 0, position: Vec2(50.5, 0), velocity: .zero, hipYaw: .pi, isGoalkeeper: true, isSentOff: false),
+            ObservedAthleteSnapshot(index: 13, teamIndex: 1, slotIndex: 2, position: Vec2(32.5, -5.0), velocity: .zero, hipYaw: .pi, isGoalkeeper: false, isSentOff: false),
+            ObservedAthleteSnapshot(index: 14, teamIndex: 1, slotIndex: 3, position: Vec2(24.0, -6.5), velocity: .zero, hipYaw: .pi, isGoalkeeper: false, isSentOff: false)
+        ]
+        let observed = ObservedWorldSnapshot(
+            tick: 120,
+            ballPosition: Vec3(20.4, -2.0, BallState.radius),
+            ballVelocity: Vec3(2.0, 0, 0),
+            possessionTeam: 0,
+            carrierAthleteIndex: 6,
+            athletes: athletes
+        )
+        let input = ai.generateAthleteInput(for: carrier, isBallCarrier: true, observed: observed, attackSignX: 1.0, pitch: pitch, rng: &rng)
+        XCTAssertGreaterThan(input.moveStick.x, 0.5, "AI midfielder with an open striker ahead must play forward into space")
+        let didPlayForwardBall = input.triggeredActions.contains { act in
+            switch act {
+            case .throughBall, .pass: return true
+            default: return false
+            }
+        }
+        XCTAssertTrue(didPlayForwardBall, "AI should release a forward through-ball or progressive pass to the open striker")
+    }
+
+    func testAIAttackingProgressionCreatesHealthyShotVolume() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let skills = try VeloraDataRepository.loadSkillMoves()
+
+        let engine = MatchEngine(
+            mode: .fullMatch11v11,
+            homeClub: clubs[0],
+            awayClub: clubs[1],
+            skillMoves: skills,
+            difficulty: .pro,
+            homeAIDifficultyOverride: .pro,
+            humanControlledTeams: [],
+            matchDurationMinutes: 3,
+            seed: 0x20260000
+        )
+        var tick = 0
+        while engine.phase != .fullTimeCompleted && tick < 14000 {
+            engine.stepFixedTick(tick: tick)
+            tick += 1
+        }
+        XCTAssertEqual(engine.phase, .fullTimeCompleted, "3-minute 11v11 AI match must complete cleanly")
+        let totalShots = engine.stats[0].shots + engine.stats[1].shots
+        XCTAssertGreaterThanOrEqual(totalShots, 4, "A full 3-minute 11v11 Pro-vs-Pro match should create at least 4 total shots (got \(totalShots))")
+        let totalPassesAttempted = engine.stats[0].passesAttempted + engine.stats[1].passesAttempted
+        let totalPassesCompleted = engine.stats[0].passesCompleted + engine.stats[1].passesCompleted
+        let passPct = totalPassesAttempted > 0 ? Float(totalPassesCompleted) / Float(totalPassesAttempted) : 0
+        XCTAssertGreaterThan(passPct, 0.45, "Combined pass completion must stay above 45% (got \(passPct))")
+    }
 }

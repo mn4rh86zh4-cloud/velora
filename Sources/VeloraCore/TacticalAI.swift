@@ -278,6 +278,16 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 to: ballXY, in: myOutfielders, stickyRole: .looseBallRecoverer, stickyBonus: 1.5
             ) : nil
 
+            // Late-arriving box midfielder in the final third: pick the most advanced CM not already in rest defense
+            // or triangle support so cutbacks and 18-22 m edge-of-box shots have a central target.
+            let boxCrashMidID: Int? = (teamState == .finalThird) ? myOutfielders.filter { p in
+                let role = anchors[min(max(1, p.slotIndex), anchors.count - 1)].slotRole
+                return p.index != observed.carrierAthleteIndex
+                    && !restDefenseIDs.contains(p.index)
+                    && p.index != leftSupportID && p.index != rightSupportID
+                    && role == .centralMid
+            }.max { ($0.position.x * attackSignX) < ($1.position.x * attackSignX) }?.index : nil
+
             for p in myOutfielders {
                 if p.index == observed.carrierAthleteIndex {
                     roleMemory[p.index] = RoleAssignmentEntry(role: .ballCarrier, assignedAtTick: tick, targetPosition: p.position)
@@ -319,7 +329,9 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                         if abs(p.position.y - ballXY.y) < 22.0 {
                             role = .overlapRunner
                         }
-                    } else if (anchor.slotRole == .striker || anchor.slotRole == .winger) && teamState != .buildup {
+                    } else if (anchor.slotRole == .striker || anchor.slotRole == .winger) && (teamState != .buildup || ballForwardProgress > -0.18) {
+                        role = .channelRunner
+                    } else if p.index == boxCrashMidID {
                         role = .channelRunner
                     } else if p.index == leftSupportID {
                         role = .triangleSupportLeft
@@ -331,16 +343,38 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                     case .overlapRunner:
                         let touchlineSign: Float = anchor.yNorm >= 0 ? attackSignX : -attackSignX
                         targetY = touchlineSign * (pitch.halfWidth * 0.88)
-                        targetFwd = min(offsideLimitForward - 0.9, max(targetFwd, (ballXY.x * attackSignX) + 11.0))
+                        targetFwd = min(offsideLimitForward - 0.85, min(pitch.halfLength - 5.5, max(targetFwd, (ballXY.x * attackSignX) + 12.0)))
                     case .channelRunner:
-                        // Curved run bending along the offside line without stepping offside!
-                        targetFwd = min(offsideLimitForward - 0.85, max(targetFwd, (ballXY.x * attackSignX) + 13.5))
-                        targetY = MathUtil.lerp(targetY, ballXY.y * 0.35, t: teamState == .finalThird ? 0.38 : 0.15)
+                        // Attack space behind the defensive line without stepping offside, and attack box lanes in the final third!
+                        let runLead: Float = (teamState == .finalThird || teamState == .transition) ? 15.5 : 14.0
+                        if p.index == boxCrashMidID {
+                            // Late edge-of-box arrival for cutbacks & 18-22 m strikes
+                            targetFwd = min(offsideLimitForward - 1.1, min(pitch.halfLength - 15.5, max(targetFwd, (ballXY.x * attackSignX) + 9.0)))
+                            targetY = MathUtil.clamp(-ballXY.y * 0.25, -9.0, 9.0)
+                        } else {
+                            targetFwd = min(offsideLimitForward - 0.75, min(pitch.halfLength - 5.5, max(targetFwd, (ballXY.x * attackSignX) + runLead)))
+                            if teamState == .finalThird {
+                                if anchor.slotRole == .striker {
+                                    // Attack penalty-spot / near-far channel opposite the ball
+                                    let strikerLaneY = MathUtil.clamp(-ballXY.y * 0.28, -7.5, 7.5)
+                                    targetY = MathUtil.lerp(targetY, strikerLaneY, t: 0.62)
+                                } else if baseLateral * ballXY.y < 0 {
+                                    // Far-side winger crashes the back-post / box edge for cutbacks and crosses
+                                    let backPostY: Float = baseLateral >= 0 ? 7.5 : -7.5
+                                    targetY = MathUtil.lerp(targetY, backPostY, t: 0.65)
+                                } else {
+                                    // Ball-side winger stays in half-space / touchline channel
+                                    targetY = MathUtil.lerp(targetY, ballXY.y * 0.65, t: 0.28)
+                                }
+                            } else {
+                                targetY = MathUtil.lerp(targetY, ballXY.y * 0.30, t: 0.16)
+                            }
+                        }
                     case .triangleSupportLeft:
-                        targetFwd = MathUtil.clamp((ballXY.x * attackSignX) + 5.5, -pitch.halfLength * 0.8, offsideLimitForward - 1.2)
+                        targetFwd = MathUtil.clamp((ballXY.x * attackSignX) + 6.5, -pitch.halfLength * 0.8, offsideLimitForward - 1.2)
                         targetY = MathUtil.clamp(ballXY.y + 9.5, -pitch.halfWidth * 0.88, pitch.halfWidth * 0.88)
                     case .triangleSupportRight:
-                        targetFwd = MathUtil.clamp((ballXY.x * attackSignX) + 5.5, -pitch.halfLength * 0.8, offsideLimitForward - 1.2)
+                        targetFwd = MathUtil.clamp((ballXY.x * attackSignX) + 6.5, -pitch.halfLength * 0.8, offsideLimitForward - 1.2)
                         targetY = MathUtil.clamp(ballXY.y - 9.5, -pitch.halfWidth * 0.88, pitch.halfWidth * 0.88)
                     default:
                         if prevRole == .overlapRunner { targetFwd += 3.0 }
@@ -646,15 +680,17 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         var candidates: [DecisionOption] = []
 
         // Option A: Shoot (standard, finesse curler, or chip if keeper rushed out!)
-        // Good strikers look for goal from further out (up to ~27 m) and value a clear sight of goal more
+        // Attackers test the keeper from edge-of-box and mid-range (~24.5-29.5 m) whenever a clean sight opens.
         let shootingNorm = Float(carrier.definition.attributes.shooting) / 100.0
-        let shotRange: Float = 23.0 + shootingNorm * 4.2
+        let shotRange: Float = 24.5 + shootingNorm * 5.0
+        let oppKeeper = opponents.first(where: \.isGoalkeeper)
+        let outfieldOpponents = opponents.filter { !$0.isGoalkeeper }
+
         if distToGoal < shotRange {
-            let oppKeeper = opponents.first(where: \.isGoalkeeper)
             let gkDistFromLine = oppKeeper.map { abs(oppGoal.x - $0.position.x) } ?? 2.0
             // Aim toward open corner away from observed goalkeeper Y
             let gkY = oppKeeper?.position.y ?? 0
-            let targetCornerY: Float = (gkY >= 0) ? -2.45 : 2.45
+            let targetCornerY: Float = (gkY >= 0) ? -2.55 : 2.55
             let shotAim = (Vec2(oppGoal.x, targetCornerY) - carrier.position.xy).normalized
 
             // How squarely the nearest defender in the first 5 m stands in the shot's path: a body right on the line
@@ -666,18 +702,20 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                 return abs(d.cross(shotAim))
             }.min() ?? 9.0
 
-            var shotUtility: Float = 0.58 + (25.5 - distToGoal) / 13.0 + (shootingNorm - 0.6) * 0.30
-            if abs(carrier.position.y) < 13.5 && distToGoal < 19.5 {
-                shotUtility += 0.34 // Central penalty-box high-xG zone!
+            var shotUtility: Float = 0.68 + (26.5 - distToGoal) / 14.0 + (shootingNorm - 0.60) * 0.34
+            if abs(carrier.position.y) < 14.0 && distToGoal < 20.5 {
+                shotUtility += 0.36 // Central penalty-box high-xG zone!
+            } else if abs(carrier.position.y) < 16.0 && distToGoal < 26.5 {
+                shotUtility += 0.14 // Edge-of-box strike zone!
             }
-            if laneOffset < 0.40 {
-                shotUtility -= 0.72
-            } else if laneOffset < 0.75 {
-                shotUtility -= 0.30
+            if laneOffset < 0.38 {
+                shotUtility -= 0.68
+            } else if laneOffset < 0.70 {
+                shotUtility -= 0.24
             }
-            // Time and space to set the feet inside ~22 m is a chance in itself
-            if nearestDefDist > 2.6 && distToGoal < 22.0 && laneOffset >= 0.75 {
-                shotUtility += 0.12
+            // Time and space to set the feet inside ~25 m is a chance in itself
+            if nearestDefDist > 2.0 && distToGoal < 25.0 && laneOffset >= 0.70 {
+                shotUtility += 0.16
             }
 
             let action: PlayerActionTrigger
@@ -687,7 +725,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             } else if abs(carrier.position.y) > 4.5 && distToGoal > 11.5 {
                 // Finesse curler toward far post!
                 let curlSign: Float = (targetCornerY * attackSignX > 0) ? 0.85 : -0.85
-                action = .shoot(charge: MathUtil.clamp(0.46 + distToGoal * 0.015, 0.35, 0.82), finesseCurve: curlSign, chip: false)
+                action = .shoot(charge: MathUtil.clamp(0.46 + distToGoal * 0.015, 0.35, 0.84), finesseCurve: curlSign, chip: false)
             } else {
                 action = .shoot(charge: MathUtil.clamp(0.50 + distToGoal * 0.016, 0.38, 0.88), finesseCurve: 0, chip: false)
             }
@@ -695,42 +733,60 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         }
 
         // Option B: Progressive Carry / Cut-Inside Dribble / Shielding under pressure
-        // Academy holds cautious shape rather than solo-sprinting past lines
-        let dribbleAggression: Float = (difficulty == .academy) ? 0.14 : ((difficulty == .club) ? 0.24 : 0.32)
-        let dribbleAim: Vec2 = distToGoal < 22.0 ? toGoal.normalized : Vec2(attackSignX, -carrier.position.y * 0.015).normalized
+        // Academy holds cautious shape rather than solo-sprinting past lines; higher levels cut inside toward the box.
+        let dribbleAggression: Float = (difficulty == .academy) ? 0.16 : ((difficulty == .club) ? 0.26 : 0.34)
+        let dribbleAim: Vec2
+        if distToGoal < 20.0 {
+            dribbleAim = toGoal.normalized
+        } else if distToGoal < 36.0 {
+            // Cut diagonally toward the central edge of the penalty box to open a shooting angle
+            let boxEntryTarget = Vec2(attackSignX * (pitch.halfLength - 11.0), MathUtil.clamp(carrier.position.y * 0.38, -7.0, 7.0))
+            dribbleAim = (boxEntryTarget - carrier.position.xy).normalized
+        } else {
+            dribbleAim = Vec2(attackSignX, -carrier.position.y * 0.018).normalized
+        }
         let spaceAhead = opponents
             .filter { ($0.position - carrier.position.xy).dot(dribbleAim) > 0 }
             .map { $0.position.distance(to: carrier.position.xy + dribbleAim * 3.0) }
             .min() ?? 15.0
-        // Under pressure a quick release beats a dribble; in the final third with space, attack the goal.
+        // Under pressure a quick release beats a dribble; in the final third with space, drive into shooting range.
         let underPressure = nearestDefDist < 2.4
         let dribblingNorm = Float(carrier.definition.attributes.dribbling) / 100.0
         let pressurePenalty: Float = underPressure ? (0.20 - 0.14 * dribblingNorm) : 0.0
-        let finalThirdDrive: Float = (distToGoal < 32.0 && spaceAhead > 4.0) ? 0.14 : 0.0
-        let dribbleUtility = dribbleAggression + MathUtil.clamp((spaceAhead - 2.8) * 0.10, -0.25, 0.46) - pressurePenalty + finalThirdDrive
+        let finalThirdDrive: Float = (distToGoal < 36.0 && spaceAhead > 3.2) ? 0.22 : 0.0
+        let dribbleUtility = dribbleAggression + MathUtil.clamp((spaceAhead - 2.6) * 0.10, -0.25, 0.48) - pressurePenalty + finalThirdDrive
         let shouldShield = nearestDefDist < 1.55 && spaceAhead < 2.2
         candidates.append(DecisionOption(
             utility: dribbleUtility,
             moveDir: shouldShield ? -dribbleAim * 0.4 + Vec2(0, carrier.position.y >= 0 ? -0.6 : 0.6) : dribbleAim,
-            sprint: difficulty != .academy && spaceAhead > 6.5 && distToGoal > 16.0,
+            sprint: difficulty != .academy && spaceAhead > 4.6 && distToGoal > 14.0,
             shield: shouldShield,
             action: nil
         ))
 
         // Option C..N: Evaluate Pass & Through-Ball Candidates by Travel Time vs Interception Arrival, Pressure, Progression & Offside!
+        let carrierFwdX = carrier.position.x * attackSignX
         let oppSecondLastFwdX: Float = {
             let xs = opponents.map { $0.position.x * attackSignX }.sorted(by: >)
             return xs.count >= 2 ? xs[1] : pitch.halfLength
         }()
 
-        // Sort teammates so early options cover nearby outlets while wider option budgets (6/9/12) unlock progressive runners & switches
+        // Sort teammates so early options include forward attackers and box targets while wider budgets (6/9/12) unlock switches & secondary balls
         let sortedTeammates = teammates.sorted { a, b in
-            let progA = (a.position.x - carrier.position.x) * attackSignX
-            let progB = (b.position.x - carrier.position.x) * attackSignX
-            let scoreA = a.position.distance(to: carrier.position.xy) - progA * 0.42
-            let scoreB = b.position.distance(to: carrier.position.xy) - progB * 0.42
+            let aFwd = a.position.x * attackSignX
+            let bFwd = b.position.x * attackSignX
+            let progA = aFwd - carrierFwdX
+            let progB = bFwd - carrierFwdX
+            let boxBonusA: Float = (aFwd > 28.0 && abs(a.position.y) < 16.0) ? -5.5 : 0.0
+            let boxBonusB: Float = (bFwd > 28.0 && abs(b.position.y) < 16.0) ? -5.5 : 0.0
+            let scoreA = a.position.distance(to: carrier.position.xy) - progA * 0.62 + boxBonusA
+            let scoreB = b.position.distance(to: carrier.position.xy) - progB * 0.62 + boxBonusB
             return scoreA < scoreB
         }
+
+        // Keep one primary delivery per teammate first so every difficulty's option budget covers distinct teammates;
+        // append secondary alternative deliveries afterward for high option budgets (Elite/Master).
+        var secondaryCandidates: [DecisionOption] = []
 
         for mate in sortedTeammates {
             let mateFwdX = mate.position.x * attackSignX
@@ -739,8 +795,10 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             let isOffside = (mateFwdX > 0.05) && (mateFwdX > ballFwdX + 0.12) && (mateFwdX > oppSecondLastFwdX + 0.05)
             if isOffside { continue }
 
-            // 1) Direct Pass to Feet, judged against where the receiver will be when the ball arrives (the engine's
-            // assisted aim leads moving receivers the same way)
+            var directPassOption: DecisionOption? = nil
+            var throughBallOption: DecisionOption? = nil
+
+            // 1) Direct Pass to Feet / Final-Third Cutback, judged against where the receiver will be when the ball arrives
             let rawPassDist = mate.position.distance(to: carrier.position.xy)
             let rawSpeed: Float = MathUtil.clamp(12.0 + rawPassDist * 0.36, 12.5, 25.0)
             let receiverLead = mate.velocity * (min(1.4, rawPassDist / (rawSpeed * 0.8)) * 0.8)
@@ -769,52 +827,96 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                     }
                 }
 
-                let progressionGain = (mateFwdX - (carrier.position.x * attackSignX)) / pitch.halfLength
-                let backpassPenalty: Float = (progressionGain < -0.04 && (carrier.position.x * attackSignX) > 6.0) ? 0.32 : 0.0
+                let progressionGain = (mateFwdX - carrierFwdX) / pitch.halfLength
+                let backpassPenalty: Float = (progressionGain < -0.04 && carrierFwdX > 6.0) ? 0.34 : 0.0
                 let switchBonus: Float = (difficulty != .academy && difficulty != .club && abs(mate.position.y - carrier.position.y) > 20.0 && progressionGain > -0.05 && receiverPressure < 0.15) ? 0.26 : 0.0
+                // Final-third box entry & cutback reward: feeding an open runner inside/near the penalty box
+                var boxEntryBonus: Float = 0.0
+                if carrierFwdX > 22.0 && mateFwdX > 31.0 && abs(mate.position.y) < 13.0 && minInterceptionMargin > 0.02 {
+                    boxEntryBonus = (abs(carrier.position.y) > 10.0) ? 0.34 : 0.22
+                }
 
-                if minInterceptionMargin > -0.05 {
+                if minInterceptionMargin > -0.03 {
                     let lofted = passDist > 26.5 && minInterceptionMargin < 0.35
                     let charge = MathUtil.clamp((passDist - 4.0) / 28.0, 0.20, 0.92)
                     let safeOutletBonus: Float = (underPressure && minInterceptionMargin > 0.2 && receiverPressure < 0.2) ? 0.16 : 0.0
-                    let util = 0.26 + min(0.36, minInterceptionMargin * 0.35) + progressionGain * 1.18 - receiverPressure - backpassPenalty + switchBonus + safeOutletBonus
-                    candidates.append(DecisionOption(
+                    let util = 0.26 + min(0.36, minInterceptionMargin * 0.35) + progressionGain * 1.24 - receiverPressure - backpassPenalty + switchBonus + safeOutletBonus + boxEntryBonus
+                    directPassOption = DecisionOption(
                         utility: util,
                         moveDir: passDir,
                         sprint: false,
                         shield: false,
                         action: .pass(charge: charge, lofted: lofted)
-                    ))
+                    )
                 }
             }
 
-            // 2) Leading Through-Ball into Open Space (for Pro, Elite, Master & forward runners!)
-            if !mate.isGoalkeeper && mateFwdX > -10.0 && difficulty != .academy {
-                let leadPoint = Vec2(
-                    MathUtil.clamp(mate.position.x + attackSignX * 7.5, -pitch.halfLength + 4.0, attackSignX > 0 ? pitch.halfLength - 4.5 : pitch.halfLength - 4.0),
-                    MathUtil.clamp(mate.position.y * 0.88, -pitch.halfWidth + 4.0, pitch.halfWidth - 4.0)
-                )
-                let leadVec = leadPoint - carrier.position.xy
-                let leadDist = leadVec.length
-                if leadDist >= 7.0 && leadDist <= 36.0 {
-                    let ballTime = leadDist / 16.5
-                    let mateTime = mate.position.distance(to: leadPoint) / 8.1
-                    let bestOppTime = opponents.map { 0.20 + $0.position.distance(to: leadPoint) / 7.8 }.min() ?? 9.0
-                    if mateTime <= ballTime + 0.35 && bestOppTime > max(ballTime, mateTime) + 0.24 {
-                        let progression = ((leadPoint.x * attackSignX) - (carrier.position.x * attackSignX)) / pitch.halfLength
-                        let util = 0.38 + (bestOppTime - mateTime) * 0.35 + progression * 0.95
-                        let charge = MathUtil.clamp((leadDist - 6.0) / 26.0, 0.25, 0.88)
-                        candidates.append(DecisionOption(
-                            utility: util,
-                            moveDir: leadVec.normalized,
-                            sprint: false,
-                            shield: false,
-                            action: .throughBall(charge: charge, lofted: leadDist > 24.0)
-                        ))
+            // 2) Leading Through-Ball into Open Space ahead of defenders and in front of the goalkeeper!
+            if !mate.isGoalkeeper && mateFwdX > -8.0 && difficulty != .academy {
+                let spaceBehindToBox = (pitch.halfLength - 7.0) - mateFwdX
+                if spaceBehindToBox >= 3.5 {
+                    let leadAhead = MathUtil.clamp(spaceBehindToBox * 0.72, 4.5, 9.0)
+                    let leadFwdX = MathUtil.clamp(mateFwdX + leadAhead, -pitch.halfLength + 6.0, pitch.halfLength - 7.0)
+                    let leadPoint = Vec2(
+                        leadFwdX * attackSignX,
+                        MathUtil.clamp(mate.position.y * 0.78, -pitch.halfWidth + 4.5, pitch.halfWidth - 4.5)
+                    )
+                    let leadVec = leadPoint - carrier.position.xy
+                    let leadDist = leadVec.length
+                    if leadDist >= 7.0 && leadDist <= 38.0 {
+                        let leadDir = leadVec / leadDist
+                        let ballTime = leadDist / 16.2
+                        let mateDistToLead = mate.position.distance(to: leadPoint)
+                        let mateTime = mateDistToLead / 8.2
+                        let bestOutfieldOppTime = outfieldOpponents.map { 0.16 + $0.position.distance(to: leadPoint) / 7.7 }.min() ?? 9.0
+                        let gkDistToLead = oppKeeper?.position.distance(to: leadPoint) ?? 20.0
+
+                        // Check ground pass lane clearance so ground through-balls aren't fired straight into a defender's shins
+                        var groundLaneMargin: Float = 10.0
+                        for opp in outfieldOpponents {
+                            let t = MathUtil.clamp((opp.position - carrier.position.xy).dot(leadDir) / leadDist, 0.08, 0.90)
+                            let lanePt = carrier.position.xy + leadDir * (t * leadDist)
+                            let defTime = 0.16 + opp.position.distance(to: lanePt) / 7.4
+                            groundLaneMargin = min(groundLaneMargin, defTime - ballTime * t)
+                        }
+                        let shouldLoft = leadDist > 23.0 || (leadDist > 12.0 && groundLaneMargin < 0.04)
+
+                        if mateTime <= ballTime + 0.42 &&
+                           bestOutfieldOppTime > mateTime + 0.08 &&
+                           bestOutfieldOppTime > ballTime - 0.02 &&
+                           gkDistToLead > max(4.2, mateDistToLead * 0.55) &&
+                           (shouldLoft || groundLaneMargin > -0.02) {
+                            let progression = (leadFwdX - carrierFwdX) / pitch.halfLength
+                            let finalThirdBreakBonus: Float = (leadFwdX > 30.0 && abs(leadPoint.y) < 15.0) ? 0.24 : 0.0
+                            let util = 0.42 + min(0.35, (bestOutfieldOppTime - mateTime) * 0.38) + progression * 1.12 + finalThirdBreakBonus
+                            let charge = MathUtil.clamp((leadDist - 5.5) / 26.0, 0.25, 0.90)
+                            throughBallOption = DecisionOption(
+                                utility: util,
+                                moveDir: leadDir,
+                                sprint: false,
+                                shield: false,
+                                action: .throughBall(charge: charge, lofted: shouldLoft)
+                            )
+                        }
                     }
                 }
             }
+
+            if let passOpt = directPassOption, let tbOpt = throughBallOption {
+                if tbOpt.utility >= passOpt.utility {
+                    candidates.append(tbOpt)
+                    secondaryCandidates.append(passOpt)
+                } else {
+                    candidates.append(passOpt)
+                    secondaryCandidates.append(tbOpt)
+                }
+            } else if let passOpt = directPassOption {
+                candidates.append(passOpt)
+            } else if let tbOpt = throughBallOption {
+                candidates.append(tbOpt)
+            }
         }
+        candidates.append(contentsOf: secondaryCandidates)
 
         // Limit evaluated candidate count strictly to `difficulty.candidateOptionCount` (2 / 4 / 6 / 9 / 12)!
         let cappedPool = Array(candidates.prefix(max(2, difficulty.candidateOptionCount)))
@@ -937,7 +1039,7 @@ public struct TeamAIController: Sendable, Codable, Equatable {
         if speedTowardGoal > 6.5 {
             let distToLine = abs(goalX - ballPos.x)
             let timeToGoal = distToLine / speedTowardGoal
-            if timeToGoal > 0.03 && timeToGoal < 0.72 {
+            if timeToGoal > 0.03 && timeToGoal < 0.88 {
                 let predictedY = ballPos.y + ballVel.y * timeToGoal
                 let predictedZ = max(0.11, ballPos.z + ballVel.z * timeToGoal - 0.5 * BallState.gravity * timeToGoal * timeToGoal)
 
