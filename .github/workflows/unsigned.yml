@@ -373,7 +373,7 @@ jobs:
           retention-days: 14
 
       - name: Publish screenshots to ci-screenshots branch
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (!cancelled()) && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ github.token }}
         run: |

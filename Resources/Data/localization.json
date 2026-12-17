@@ -604,6 +604,76 @@
       "en": "Lead a club through a home-and-away league season: transfer market, budget, board target and morale. Play your fixtures or simulate them.",
       "fr": "Mène un club sur une saison aller-retour : marché des transferts, budget, objectif du club et moral. Joue tes matchs ou simule-les.",
       "ar": "قد ناديا خلال موسم دوري ذهابا وإيابا: سوق الانتقالات والميزانية وهدف الإدارة والمعنويات. العب مبارياتك أو قم بمحاكاتها."
+    },
+    "career.squad": {
+      "en": "SQUAD",
+      "fr": "EFFECTIF",
+      "ar": "التشكيلة"
+    },
+    "career.squad_hint": {
+      "en": "Tap two players to swap starters and substitutes.",
+      "fr": "Touche deux joueurs pour échanger titulaires et remplaçants.",
+      "ar": "اضغط على لاعبين لتبديل الأساسيين والبدلاء."
+    },
+    "career.starters": {
+      "en": "STARTING XI",
+      "fr": "ONZE DE DÉPART",
+      "ar": "التشكيلة الأساسية"
+    },
+    "career.bench": {
+      "en": "BENCH",
+      "fr": "BANC",
+      "ar": "البدلاء"
+    },
+    "career.swapped": {
+      "en": "Lineup updated",
+      "fr": "Composition mise à jour",
+      "ar": "تم تحديث التشكيلة"
+    },
+    "career.gk_slot_locked": {
+      "en": "Goalkeeper slot requires a goalkeeper",
+      "fr": "Le poste de gardien exige un gardien",
+      "ar": "مركز حراسة المرمى يتطلب حارس مرمى"
+    },
+    "event.stoppage_miracle.title": {
+      "en": "Stoppage Miracle",
+      "fr": "Miracle du Temps Additionnel",
+      "ar": "معجزة الوقت بدل الضائع"
+    },
+    "event.stoppage_miracle.brief": {
+      "en": "0-1 down at 82'. Find a late equalizer.",
+      "fr": "Mené 0-1 à la 82e. Arrache l'égalisation.",
+      "ar": "متأخر 0-1 في الدقيقة 82. أدرك التعادل المتأخر."
+    },
+    "event.rain_fortress.title": {
+      "en": "Rain Fortress",
+      "fr": "Forteresse sous la Pluie",
+      "ar": "قلعة المطر"
+    },
+    "event.rain_fortress.brief": {
+      "en": "1-0 up at 65' in heavy rain. Keep a clean sheet.",
+      "fr": "1-0 à la 65e sous une pluie battante. Garde ta cage inviolée.",
+      "ar": "متقدم 1-0 في الدقيقة 65 تحت مطر غزير. حافظ على نظافة شباكك."
+    },
+    "event.goal_feast.title": {
+      "en": "Goal Feast",
+      "fr": "Festival de Buts",
+      "ar": "مهرجان الأهداف"
+    },
+    "event.goal_feast.brief": {
+      "en": "Score three goals against your closest rival.",
+      "fr": "Marque trois buts contre ton rival le plus proche.",
+      "ar": "سجل ثلاثة أهداف أمام أقرب منافسيك."
+    },
+    "event.underdog_upset.title": {
+      "en": "Underdog Upset",
+      "fr": "Exploit de l'Outsider",
+      "ar": "مفاجأة المستضعف"
+    },
+    "event.underdog_upset.brief": {
+      "en": "0-1 down at 60' with ten men on Master. Avoid defeat.",
+      "fr": "Mené 0-1 à la 60e à dix en Master. Évite la défaite.",
+      "ar": "متأخر 0-1 في الدقيقة 60 بعشرة لاعبين على مستوى Master. تجنب الهزيمة."
     }
   }
 }

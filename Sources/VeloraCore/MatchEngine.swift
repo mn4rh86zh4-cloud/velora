@@ -1138,17 +1138,19 @@ public final class MatchEngine: @unchecked Sendable {
         let groundPassSpeed: Float = 11.5 + 11.5 * charge
 
         for mate in teammates {
-            let leadOffset: Vec2
+            let targetPos: Vec2
             if throughLead {
-                leadOffset = Vec2(atkSign * (5.5 + charge * 5.0), 0)
+                let rawLeadX = mate.position.x + atkSign * (5.5 + charge * 5.0)
+                let clampedX = MathUtil.clamp(rawLeadX, -pitch.halfLength + 6.5, pitch.halfLength - 6.5)
+                targetPos = Vec2(clampedX, mate.position.y)
             } else {
                 // Lead a moving receiver to where he will be when the ball arrives (the ball loses ~20% of its
                 // speed on the turf); capped so a sprinting runner is not overhit into space.
                 let travelSeconds = (mate.position.xy - passer.position.xy).length / max(6.0, groundPassSpeed * 0.8)
                 let lead = mate.velocity.xy * (min(1.4, travelSeconds) * 0.8)
-                leadOffset = lead.length > 7.0 ? lead.normalized * 7.0 : lead
+                let leadOffset = lead.length > 7.0 ? lead.normalized * 7.0 : lead
+                targetPos = mate.position.xy + leadOffset
             }
-            let targetPos = mate.position.xy + leadOffset
             let delta = targetPos - passer.position.xy
             let dist = delta.length
             guard dist > 2.2 && dist < 48.0 else { continue }

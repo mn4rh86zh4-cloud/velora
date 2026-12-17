@@ -441,11 +441,42 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
 
     public var userSquad: [PlayerDefinition] { squads[clubID] ?? [] }
 
-    /// `base` with this career's squad for that club (use when starting a match).
+    /// `base` with this career's squad and formation for that club (use when starting a match).
     public func club(_ base: ClubDefinition) -> ClubDefinition {
         var c = base
         if let squad = squads[base.id], !squad.isEmpty { c.roster = squad }
+        if let formation = formations[base.id] { c.defaultTactics.formation = formation }
         return c
+    }
+
+    public var userFormation: FormationID {
+        formations[clubID] ?? .f433
+    }
+
+    /// Switches the user's career formation and arranges the best fit into every slot.
+    public mutating func setUserFormation(_ formation: FormationID) {
+        formations[clubID] = formation
+        if let squad = squads[clubID] {
+            squads[clubID] = SquadLineupBuilder.arrange(squad, formation: formation)
+        }
+    }
+
+    /// Swaps two players in the user's career squad (e.g. a starter with a bench substitute), preserving slot 0 as
+    /// a goalkeeper so the match engine always receives a valid starting XI.
+    @discardableResult
+    public mutating func swapUserSquadPlayers(playerAID: String, playerBID: String) -> Bool {
+        guard playerAID != playerBID, var squad = squads[clubID],
+              let idxA = squad.firstIndex(where: { $0.id == playerAID }),
+              let idxB = squad.firstIndex(where: { $0.id == playerBID }) else { return false }
+        // Slot 0 is strictly the starting goalkeeper
+        if idxA == 0 && squad[idxB].primaryPosition != .goalkeeper { return false }
+        if idxB == 0 && squad[idxA].primaryPosition != .goalkeeper { return false }
+        squad.swapAt(idxA, idxB)
+        for i in squad.indices {
+            squad[i].isStarter = (i < 11)
+        }
+        squads[clubID] = squad
+        return true
     }
 
     /// Market value in thousands: grows ~12% per overall point (60 -> 900k, 70 -> 2.8M, 80 -> 8.7M).
@@ -628,6 +659,7 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         if position == 1 { leagueTitles += 1 }
         budget += prize
         morale = objectiveMet ? max(morale, 0.65) : min(morale, 0.45)
+        developSquadsBetweenSeasons(completedSeason: season.seasonNumber)
         let homeAndAway = season.totalRounds > max(1, season.clubIDs.count - 1)
         season = LeagueSeasonState.createNew(
             userClubID: clubID,
@@ -638,6 +670,49 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         )
         setBoardTargets()
         return summary
+    }
+
+    /// Deterministic off-season player progression across all clubs: emerging players (<76 OVR) grow faster,
+    /// peak players hold steady or nudge up, and elite veterans (83+) show slight wear. AI clubs re-pick their best XI.
+    private mutating func developSquadsBetweenSeasons(completedSeason: Int) {
+        var rng = DeterministicRNG(seed: seed ^ (UInt64(completedSeason) &* 0x517C_C1B7_2722_0A95))
+        let sortedClubIDs = squads.keys.sorted()
+        for cid in sortedClubIDs {
+            guard var squad = squads[cid] else { continue }
+            for i in squad.indices {
+                let pos = squad[i].primaryPosition
+                let ovr = squad[i].attributes.overall(for: pos)
+                let delta: Int
+                if ovr < 76 {
+                    delta = rng.nextInt(upperBound: 3) // 0, +1, or +2
+                } else if ovr <= 82 {
+                    delta = rng.nextInt(upperBound: 3) - 1 // -1, 0, or +1 (biased neutral)
+                } else {
+                    delta = rng.nextInt(upperBound: 2) - 1 // -1 or 0
+                }
+                if delta != 0 {
+                    func bump(_ v: Int) -> Int { max(40, min(95, v + delta)) }
+                    var attr = squad[i].attributes
+                    attr.pace = bump(attr.pace)
+                    attr.acceleration = bump(attr.acceleration)
+                    attr.dribbling = bump(attr.dribbling)
+                    attr.passing = bump(attr.passing)
+                    attr.shooting = bump(attr.shooting)
+                    attr.defending = bump(attr.defending)
+                    attr.physical = bump(attr.physical)
+                    attr.composure = bump(attr.composure)
+                    if pos == .goalkeeper {
+                        attr.goalkeeping = max(40, min(92, attr.goalkeeping + delta))
+                    }
+                    squad[i].attributes = attr
+                }
+            }
+            if cid != clubID {
+                squads[cid] = SquadLineupBuilder.arrange(squad, formation: formations[cid] ?? .f433)
+            } else {
+                squads[cid] = squad
+            }
+        }
     }
 }
 
@@ -721,7 +796,19 @@ public enum VeloraEventCatalog {
                                  startHomeGoals: 1, startAwayGoals: 1, homeSentOff: 0, goal: .win, rewardStars: 2),
         MatchChallengeDefinition(id: "masterclass", title: "Masterclass", brief: "Beat the strongest side on Master by two goals.",
                                  opponent: .strongest, difficulty: .master, weather: .floodlitClear, startMinute: 0,
-                                 startHomeGoals: 0, startAwayGoals: 0, homeSentOff: 0, goal: .winByTwo, rewardStars: 3)
+                                 startHomeGoals: 0, startAwayGoals: 0, homeSentOff: 0, goal: .winByTwo, rewardStars: 3),
+        MatchChallengeDefinition(id: "stoppage_miracle", title: "Stoppage Miracle", brief: "0-1 down at 82'. Find a late equalizer.",
+                                 opponent: .strongest, difficulty: .pro, weather: .floodlitClear, startMinute: 82,
+                                 startHomeGoals: 0, startAwayGoals: 1, homeSentOff: 0, goal: .avoidDefeat, rewardStars: 2),
+        MatchChallengeDefinition(id: "rain_fortress", title: "Rain Fortress", brief: "1-0 up at 65' in heavy rain. Keep a clean sheet.",
+                                 opponent: .strongest, difficulty: .elite, weather: .overcastRain, startMinute: 65,
+                                 startHomeGoals: 1, startAwayGoals: 0, homeSentOff: 0, goal: .cleanSheet, rewardStars: 2),
+        MatchChallengeDefinition(id: "goal_feast", title: "Goal Feast", brief: "Score three goals against your closest rival.",
+                                 opponent: .closestRival, difficulty: .pro, weather: .goldenDusk, startMinute: 0,
+                                 startHomeGoals: 0, startAwayGoals: 0, homeSentOff: 0, goal: .scoreThree, rewardStars: 2),
+        MatchChallengeDefinition(id: "underdog_upset", title: "Underdog Upset", brief: "0-1 down at 60' with ten men on Master. Avoid defeat.",
+                                 opponent: .strongest, difficulty: .master, weather: .overcastRain, startMinute: 60,
+                                 startHomeGoals: 0, startAwayGoals: 1, homeSentOff: 1, goal: .avoidDefeat, rewardStars: 3)
     ]
 }
 

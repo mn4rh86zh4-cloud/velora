@@ -1556,8 +1556,11 @@ public final class VeloraMainViewController: UIViewController {
             }, for: .touchUpInside)
             secondary.addArrangedSubview(simBtn)
         }
+        let squadBtn = makeFittingButton(txt("career.squad"), primary: false)
+        squadBtn.addAction(UIAction { [weak self] _ in self?.openCareerSquadModal() }, for: .touchUpInside)
         let transfersBtn = makeFittingButton(txt("career.transfers"), primary: false)
         transfersBtn.addAction(UIAction { [weak self] _ in self?.openTransferMarketModal() }, for: .touchUpInside)
+        secondary.addArrangedSubview(squadBtn)
         secondary.addArrangedSubview(transfersBtn)
         actions.addArrangedSubview(secondary)
 
@@ -1669,14 +1672,124 @@ public final class VeloraMainViewController: UIViewController {
         guard let career = careerState, let userBase = baseClub(career.clubID) else { return }
         let userIsAway = fixture.awayClubID == career.clubID
         guard let oppBase = baseClub(userIsAway ? fixture.homeClubID : fixture.awayClubID) else { return }
-        var userClub = career.club(userBase)
-        userClub.roster = SquadLineupBuilder.arrange(userClub.roster, formation: userClub.defaultTactics.formation)
+        let userClub = career.club(userBase)
         let oppClub = career.club(oppBase)
         if let idx = clubs.firstIndex(where: { $0.id == career.clubID }) {
             userSelectedClubIndex = idx
         }
         startMatchSession(mode: .fullMatch11v11, homeClub: userClub, awayClub: oppClub,
                           leagueFixtureID: fixture.id, userIsAway: userIsAway)
+    }
+
+    /// Career Squad & Formation modal: switch formation or tap two players to swap starters and bench substitutes.
+    private func openCareerSquadModal(selectedPlayerID: String? = nil) {
+        guard let career = careerState, let userBase = baseClub(career.clubID) else {
+            presentCareerStartModal()
+            return
+        }
+        let formation = career.userFormation
+        let squad = career.userSquad
+        let ovr = Int(QuickResultSimulator.strength(ofSquad: squad).rounded())
+        let card = makeModalCard(title: "\(txt("career.squad")) • \(userBase.name) • \(formation.rawValue) • OVR \(ovr)")
+
+        let hintLbl = UILabel()
+        hintLbl.translatesAutoresizingMaskIntoConstraints = false
+        hintLbl.text = txt("career.squad_hint")
+        hintLbl.font = VeloraTheme.titleFont(size: 11.5, weight: .medium)
+        hintLbl.textColor = VeloraTheme.mutedIvory
+
+        let formBtn = VeloraTheme.makeCompactNavButton(title: "\(txt("tactics.formation")): \(formation.rawValue) ▶")
+        formBtn.translatesAutoresizingMaskIntoConstraints = false
+        formBtn.addAction(UIAction { [weak self] _ in
+            guard let self = self, var c = self.careerState else { return }
+            let all = FormationID.allCases
+            let nextIdx = ((all.firstIndex(of: c.userFormation) ?? 0) + 1) % all.count
+            c.setUserFormation(all[nextIdx])
+            self.careerState = c
+            self.saveCareerAndEvents()
+            self.openCareerSquadModal()
+        }, for: .touchUpInside)
+
+        let (starterScroll, starterStack) = makeScrollingList(spacing: 4)
+        let (benchScroll, benchStack) = makeScrollingList(spacing: 4)
+        let starterHeader = makeSectionLabel(txt("career.starters"))
+        let benchHeader = makeSectionLabel("\(txt("career.bench")) (\(max(0, squad.count - 11)))")
+        let anchors = formation.anchors
+
+        func makePlayerRowButton(player: PlayerDefinition, prefix: String) -> UIButton {
+            let pOvr = player.attributes.overall(for: player.primaryPosition)
+            let isPicked = (selectedPlayerID == player.id)
+            let title = "\(isPicked ? "▶ " : "")\(prefix) #\(player.shirtNumber) \(player.displayShortName) • \(player.primaryPosition.rawValue) \(pOvr)"
+            let btn = makeListButton(title)
+            if isPicked {
+                btn.layer.borderColor = VeloraTheme.brightCopper.cgColor
+                btn.layer.borderWidth = 1.6
+            }
+            let pid = player.id
+            btn.addAction(UIAction { [weak self] _ in
+                guard let self = self else { return }
+                if let firstID = selectedPlayerID {
+                    if firstID == pid {
+                        self.openCareerSquadModal(selectedPlayerID: nil)
+                        return
+                    }
+                    guard var c = self.careerState else { return }
+                    if c.swapUserSquadPlayers(playerAID: firstID, playerBID: pid) {
+                        self.careerState = c
+                        self.saveCareerAndEvents()
+                        self.openCareerSquadModal(selectedPlayerID: nil)
+                        self.presentBannerNotice(self.txt("career.swapped"))
+                    } else {
+                        self.openCareerSquadModal(selectedPlayerID: nil)
+                        self.presentBannerNotice(self.txt("career.gk_slot_locked"))
+                    }
+                } else {
+                    self.openCareerSquadModal(selectedPlayerID: pid)
+                }
+            }, for: .touchUpInside)
+            return btn
+        }
+
+        for (i, p) in squad.prefix(11).enumerated() {
+            let slotRole = i < anchors.count ? anchors[i].slotRole.rawValue : p.primaryPosition.rawValue
+            starterStack.addArrangedSubview(makePlayerRowButton(player: p, prefix: "[\(slotRole)]"))
+        }
+        for p in squad.dropFirst(11) {
+            benchStack.addArrangedSubview(makePlayerRowButton(player: p, prefix: "[SUB]"))
+        }
+
+        let backBtn = VeloraTheme.makeCompactNavButton(title: "◀ \(txt("home.career"))")
+        backBtn.translatesAutoresizingMaskIntoConstraints = false
+        backBtn.addAction(UIAction { [weak self] _ in self?.openCareerHubModal() }, for: .touchUpInside)
+
+        for v in [hintLbl, formBtn, starterHeader, benchHeader, starterScroll, benchScroll, backBtn] as [UIView] {
+            card.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            hintLbl.topAnchor.constraint(equalTo: card.topAnchor, constant: 46),
+            hintLbl.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            hintLbl.trailingAnchor.constraint(lessThanOrEqualTo: formBtn.leadingAnchor, constant: -10),
+
+            formBtn.centerYAnchor.constraint(equalTo: hintLbl.centerYAnchor),
+            formBtn.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+
+            starterHeader.topAnchor.constraint(equalTo: formBtn.bottomAnchor, constant: 8),
+            starterHeader.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            starterScroll.topAnchor.constraint(equalTo: starterHeader.bottomAnchor, constant: 5),
+            starterScroll.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            starterScroll.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14),
+            starterScroll.widthAnchor.constraint(equalTo: card.widthAnchor, multiplier: 0.5, constant: -28),
+
+            benchHeader.topAnchor.constraint(equalTo: formBtn.bottomAnchor, constant: 8),
+            benchHeader.leadingAnchor.constraint(equalTo: benchScroll.leadingAnchor),
+            benchScroll.topAnchor.constraint(equalTo: benchHeader.bottomAnchor, constant: 5),
+            benchScroll.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            benchScroll.bottomAnchor.constraint(equalTo: backBtn.topAnchor, constant: -8),
+            benchScroll.widthAnchor.constraint(equalTo: starterScroll.widthAnchor),
+
+            backBtn.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            backBtn.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+        ])
     }
 
     // 8. Transfer Market (buy from AI clubs, sell to the club with the most room)

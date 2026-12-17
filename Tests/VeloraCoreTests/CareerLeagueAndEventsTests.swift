@@ -251,4 +251,65 @@ final class CareerLeagueAndEventsTests: XCTestCase {
             XCTAssertNotEqual(opponent.id, user.id)
         }
     }
+
+    func testCareerFormationChangeAndStarterSwap() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var career = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs)
+
+        career.setUserFormation(.f343)
+        XCTAssertEqual(career.userFormation, .f343)
+        XCTAssertEqual(career.club(clubs[0]).defaultTactics.formation, .f343)
+        XCTAssertEqual(career.userSquad.filter(\.isStarter).count, 11)
+        XCTAssertEqual(career.userSquad.first?.primaryPosition, .goalkeeper)
+
+        let starterOutfield = career.userSquad[9]
+        let benchOutfield = try XCTUnwrap(career.userSquad.dropFirst(11).first { $0.primaryPosition != .goalkeeper })
+        XCTAssertTrue(career.swapUserSquadPlayers(playerAID: starterOutfield.id, playerBID: benchOutfield.id))
+        XCTAssertEqual(career.userSquad[9].id, benchOutfield.id, "Bench player should move into starter slot 9")
+        XCTAssertTrue(career.userSquad[9].isStarter)
+        XCTAssertFalse(career.userSquad.first(where: { $0.id == starterOutfield.id })?.isStarter ?? true)
+        XCTAssertEqual(career.userSquad.filter(\.isStarter).count, 11)
+
+        // Swapping an outfielder into GK slot 0 must be refused
+        let gk = career.userSquad[0]
+        XCTAssertFalse(career.swapUserSquadPlayers(playerAID: gk.id, playerBID: benchOutfield.id))
+        XCTAssertEqual(career.userSquad[0].id, gk.id)
+    }
+
+    func testOffSeasonPlayerDevelopmentIsDeterministic() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        var careerA = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs, seed: 0xABCDEF01)
+        var careerB = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs, seed: 0xABCDEF01)
+
+        while !careerA.season.isComplete {
+            careerA.simulateRound()
+            careerB.simulateRound()
+        }
+        _ = careerA.startNextSeasonIfComplete()
+        _ = careerB.startNextSeasonIfComplete()
+
+        XCTAssertEqual(careerA.squads, careerB.squads, "Off-season squad progression must be bit-identical for identical seeds")
+        for (id, squad) in careerA.squads {
+            XCTAssertEqual(squad.filter(\.isStarter).count, 11, "\(id) keeps 11 starters after season rollover")
+            XCTAssertEqual(squad.first?.primaryPosition, .goalkeeper, "\(id) keeps GK in slot 0 after season rollover")
+            for p in squad {
+                XCTAssertTrue((40...95).contains(p.attributes.pace))
+                XCTAssertTrue((40...95).contains(p.attributes.passing))
+                XCTAssertTrue((40...95).contains(p.attributes.shooting))
+            }
+        }
+    }
+
+    func testAllEventChallengesHaveCompleteTrilingualLocalization() throws {
+        let loc = try VeloraDataRepository.loadLocalization()
+        XCTAssertGreaterThanOrEqual(VeloraEventCatalog.challenges.count, 12)
+        for challenge in VeloraEventCatalog.challenges {
+            let titleKey = "event.\(challenge.id).title"
+            let briefKey = "event.\(challenge.id).brief"
+            for lang in AppLanguage.allCases {
+                XCTAssertNotEqual(loc.text(titleKey, language: lang), titleKey, "Missing \(lang.rawValue) title for \(challenge.id)")
+                XCTAssertNotEqual(loc.text(briefKey, language: lang), briefKey, "Missing \(lang.rawValue) brief for \(challenge.id)")
+            }
+        }
+    }
 }
