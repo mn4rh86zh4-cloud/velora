@@ -1,0 +1,51 @@
+VELORA_LAUNCH metal=ok clubs=16 skills=8 strings=135
+VELORA_AUTOSTART mode=fullMatch11v11
+VELORA_HEARTBEAT t=3s clock=2.8s phase=openPlay ball=(10.6,-3.5,0.11) score=0-0
+VELORA_FRAME work=2.44ms interval=16.66ms crowd=1.00 shadows=22 render=1280x592
+VELORA_CAMTRACE wall=1797545514.59 clock=4.90 mode=stoppageOrCelebrationCloseup eye=(9.8,-39.8,17.8)
+VELORA_GOALCAM t=+0.5s eye=(9.8,-3.5,1.6) mode=stoppageOrCelebrationCloseup
+VELORA_HEARTBEAT t=6s clock=6.0s phase=openPlay ball=(11.7,-5.0,0.11) score=0-0
+VELORA_FRAME work=3.16ms interval=16.67ms crowd=1.00 shadows=22 render=1280x592
+VELORA_CAMTRACE wall=1797545515.64 clock=5.97 mode=stoppageOrCelebrationCloseup eye=(12.9,-1.8,1.6)
+VELORA_CAMTRACE wall=1797545516.68 clock=7.00 mode=stoppageOrCelebrationCloseup eye=(13.6,-0.8,1.6)
+VELORA_CAMTRACE wall=1797545517.73 clock=8.05 mode=stoppageOrCelebrationCloseup eye=(18.2,-1.1,1.6)
+VELORA_HEARTBEAT t=9s clock=9.1s phase=openPlay ball=(19.4,-1.6,0.11) score=0-0
+VELORA_FRAME work=2.64ms interval=16.67ms crowd=1.00 shadows=22 render=1280x592
+VELORA_CAMTRACE wall=1797545518.78 clock=9.10 mode=stoppageOrCelebrationCloseup eye=(19.1,-0.9,1.6)
+VELORA_CAMTRACE wall=1797545519.85 clock=10.17 mode=stoppageOrCelebrationCloseup eye=(19.4,-0.3,1.6)
+VELORA_CAMTRACE wall=1797545520.86 clock=11.18 mode=stoppageOrCelebrationCloseup eye=(23.0,3.5,1.6)
+VELORA_HEARTBEAT t=12s clock=12.1s phase=openPlay ball=(25.2,2.9,0.11) score=0-0
+VELORA_FRAME work=2.26ms interval=16.67ms crowd=1.00 shadows=22 render=1280x592
+VELORA_CAMTRACE wall=1797545521.84 clock=12.15 mode=stoppageOrCelebrationCloseup eye=(23.9,3.1,1.6)
+VELORA_CAMTRACE wall=1797545522.87 clock=13.17 mode=stoppageOrCelebrationCloseup eye=(27.0,7.5,1.6)
+VELORA_CAMTRACE wall=1797545523.87 clock=14.18 mode=stoppageOrCelebrationCloseup eye=(27.2,7.5,1.6)
+VELORA_CAMTRACE wall=1797545524.86 clock=15.18 mode=stoppageOrCelebrationCloseup eye=(28.3,6.7,1.6)
+VELORA_CAMTRACE wall=1797545525.86 clock=16.17 mode=stoppageOrCelebrationCloseup eye=(24.4,7.9,1.6)
+VELORA_CAMTRACE wall=1797545526.85 clock=17.17 mode=stoppageOrCelebrationCloseup eye=(8.0,4.1,1.6)
+VELORA_CAMTRACE wall=1797545527.84 clock=18.15 mode=stoppageOrCelebrationCloseup eye=(4.4,1.8,1.6)
+VELORA_CAMTRACE wall=1797545528.85 clock=19.15 mode=stoppageOrCelebrationCloseup eye=(-2.7,0.7,1.6)
+VELORA_CAMTRACE wall=1797545529.86 clock=20.17 mode=stoppageOrCelebrationCloseup eye=(-8.5,0.7,1.6)
+VELORA_CAMTRACE wall=1797545530.84 clock=21.15 mode=stoppageOrCelebrationCloseup eye=(-11.4,4.0,1.6)
+VELORA_CAMTRACE wall=1797545531.84 clock=22.15 mode=stoppageOrCelebrationCloseup eye=(-12.5,2.6,1.6)
+VELORA_CAMTRACE wall=1797545532.86 clock=23.17 mode=stoppageOrCelebrationCloseup eye=(-13.4,-1.1,1.6)
+VELORA_CAMTRACE wall=1797545533.84 clock=24.15 mode=stoppageOrCelebrationCloseup eye=(-14.6,-0.5,1.6)
+VELORA_CAMTRACE wall=1797545534.85 clock=25.17 mode=instantReplayCinematic eye=(-59.0,-8.7,2.8)
+VELORA_GOALCAM t=+20.6s eye=(-59.0,-9.5,2.8) mode=instantReplayCinematic
+VELORA_CAMTRACE wall=1797545535.87 clock=26.18 mode=instantReplayCinematic eye=(-59.0,-9.5,2.8)
+VELORA_CAMTRACE wall=1797545536.86 clock=27.18 mode=instantReplayCinematic eye=(-59.0,-9.9,2.8)
+VELORA_CAMTRACE wall=1797545537.86 clock=28.17 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545538.84 clock=29.15 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545539.85 clock=29.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545540.87 clock=30.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545541.84 clock=31.72 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545542.86 clock=32.75 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545543.87 clock=33.75 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545544.87 clock=34.75 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545545.85 clock=35.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545546.86 clock=36.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545547.86 clock=37.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545548.85 clock=38.73 mode=instantReplayCinematic eye=(-59.0,-10.1,2.8)
+VELORA_CAMTRACE wall=1797545549.86 clock=39.40 mode=stoppageOrCelebrationCloseup eye=(4.4,0.5,1.6)
+VELORA_CAMTRACE wall=1797545550.84 clock=40.38 mode=stoppageOrCelebrationCloseup eye=(5.0,-3.8,1.6)
+VELORA_CAMTRACE wall=1797545551.85 clock=41.38 mode=stoppageOrCelebrationCloseup eye=(5.2,0.4,1.6)
+VELORA_CAMTRACE wall=1797545552.86 clock=42.40 mode=stoppageOrCelebrationCloseup eye=(2.5,0.9,1.6)

@@ -1,0 +1,10 @@
+VELORA_LAUNCH metal=ok clubs=16 skills=8 strings=135
+VELORA_AUTOSTART mode=fullMatch11v11
+VELORA_HEARTBEAT t=3s clock=2.8s phase=openPlay ball=(-0.7,3.3,0.11) score=0-0
+VELORA_FRAME work=2.00ms interval=17.22ms crowd=0.90 shadows=22 render=1280x592
+VELORA_HEARTBEAT t=6s clock=5.9s phase=openPlay ball=(-4.2,8.5,0.11) score=0-0
+VELORA_FRAME work=2.51ms interval=16.66ms crowd=1.00 shadows=22 render=1280x592
+VELORA_HEARTBEAT t=9s clock=9.1s phase=openPlay ball=(-20.8,13.4,0.11) score=0-0
+VELORA_FRAME work=2.59ms interval=16.67ms crowd=1.00 shadows=22 render=1280x592
+VELORA_HEARTBEAT t=12s clock=12.2s phase=openPlay ball=(-34.3,13.1,0.11) score=0-0
+VELORA_FRAME work=2.65ms interval=16.67ms crowd=1.00 shadows=22 render=1280x592
