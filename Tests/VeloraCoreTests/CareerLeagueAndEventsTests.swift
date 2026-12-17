@@ -127,6 +127,17 @@ final class CareerLeagueAndEventsTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(affordable.count, 7, "\(club.id): half the market must be within the starting budget")
             XCTAssertEqual(Array(market.prefix(affordable.count)).map(\.id), affordable.map(\.id), "Affordable players are listed first")
             XCTAssertFalse(market.contains { $0.fromClubID == club.id }, "Never offered your own players")
+            XCTAssertGreaterThanOrEqual(Set(market.map(\.fromClubID)).count, 6, "\(club.id): the market spreads across the league")
+            XCTAssertEqual(market.map(\.id), career.transferMarket(limit: 14).map(\.id), "Same list every time it is asked for")
+        }
+        // Anything listed can be bought even though buy() doesn't rebuild the display list
+        var career = ManagerCareerState.start(clubID: clubs[0].id, clubs: clubs)
+        career.budget = 500_000
+        var sellers = Set<String>()
+        let fromDifferentClubs = career.transferMarket(limit: 14).filter { sellers.insert($0.fromClubID).inserted }.prefix(3)
+        XCTAssertEqual(fromDifferentClubs.count, 3)
+        for listing in fromDifferentClubs {
+            XCTAssertNoThrow(try career.buy(playerID: listing.player.id))
         }
     }
 

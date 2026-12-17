@@ -455,25 +455,43 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         return max(150, Int((raw / 50.0).rounded()) * 50)
     }
 
-    /// Players other clubs will sell this round: a few headline stars, then a rotating pick in which at least half of
-    /// the list is within the current budget. Affordable players come first (best first), then the rest by fee.
-    /// Deterministic for a given season, round and budget.
-    public func transferMarket(limit: Int = 12) -> [TransferListing] {
+    /// Every player another club could sell right now (clubs above the minimum squad size), at the asking fee
+    public func allAvailableListings() -> [TransferListing] {
         var listings: [TransferListing] = []
-        for (id, squad) in squads where id != clubID && squad.count > Self.minimumSquadSize {
+        for (id, squad) in squads.sorted(by: { $0.key < $1.key }) where id != clubID && squad.count > Self.minimumSquadSize {
             for p in squad {
                 listings.append(TransferListing(player: p, fromClubID: id, fee: Int(Float(Self.marketValue(of: p)) * 1.15)))
             }
         }
+        return listings
+    }
+
+    /// Players other clubs will sell this round: a few headline stars, then a rotating pick in which at least half of
+    /// the list is within the current budget. Affordable players come first (best first), then the rest by fee.
+    /// Deterministic for a given season, round and budget.
+    public func transferMarket(limit: Int = 12) -> [TransferListing] {
+        let listings = allAvailableListings()
         let salt = UInt64(season.seasonNumber * 101 + season.currentRound)
         func rotation(_ l: TransferListing) -> UInt64 {
             var h: UInt64 = 1469598103934665603 ^ salt
             for b in l.player.id.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+            // Final avalanche so players whose ids share a club prefix don't cluster together
+            h ^= h >> 33; h = h &* 0xff51afd7ed558ccd
+            h ^= h >> 33; h = h &* 0xc4ceb9fe1a85ec53
+            h ^= h >> 33
             return h
+        }
+        // At most two players from any one club, so the list shows the whole league
+        func clubHasRoom(_ l: TransferListing, in list: [TransferListing]) -> Bool {
+            list.filter { $0.fromClubID == l.fromClubID }.count < 2
         }
         let shuffled = listings.sorted { rotation($0) < rotation($1) }
         let stars = listings
-            .sorted { $0.player.attributes.overall(for: $0.player.primaryPosition) > $1.player.attributes.overall(for: $1.player.primaryPosition) }
+            .sorted {
+                let a = $0.player.attributes.overall(for: $0.player.primaryPosition)
+                let b = $1.player.attributes.overall(for: $1.player.primaryPosition)
+                return a != b ? a > b : $0.id < $1.id
+            }
             .prefix(limit / 3)
         var result: [TransferListing] = Array(stars)
         // Make sure the user can actually buy someone: fill up to half the list with affordable players first
@@ -481,9 +499,14 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         for l in shuffled where l.fee <= budget
             && result.filter({ $0.fee <= budget }).count < affordableTarget
             && result.count < limit
+            && clubHasRoom(l, in: result)
             && !result.contains(where: { $0.id == l.id }) {
             result.append(l)
         }
+        for l in shuffled where result.count < limit && clubHasRoom(l, in: result) && !result.contains(where: { $0.id == l.id }) {
+            result.append(l)
+        }
+        // Small leagues may not have enough clubs for the cap; fill up without it
         for l in shuffled where result.count < limit && !result.contains(where: { $0.id == l.id }) {
             result.append(l)
         }
@@ -498,7 +521,7 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
 
     public mutating func buy(playerID: String) throws {
         guard !season.isComplete else { throw CareerError.seasonFinished }
-        guard let listing = transferMarket(limit: 400).first(where: { $0.player.id == playerID }) else { throw CareerError.notFound }
+        guard let listing = allAvailableListings().first(where: { $0.player.id == playerID }) else { throw CareerError.notFound }
         guard budget >= listing.fee else { throw CareerError.insufficientBudget }
         guard userSquad.count < Self.maximumSquadSize else { throw CareerError.squadFull }
         guard var seller = squads[listing.fromClubID], seller.count > Self.minimumSquadSize else { throw CareerError.sellerSquadTooSmall }
