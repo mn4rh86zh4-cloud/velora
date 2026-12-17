@@ -232,48 +232,67 @@ public enum VeloraAthleteMeshBuilder {
         var vertices: [SkinnedMeshVertex] = []
         var indices: [UInt32] = []
 
-        /// Lofts a contoured anatomical limb/torso segment along local Z in [0..1] (unit bone space!)
+        /// Lofts a contoured anatomical limb/torso segment along local Z in [0..1] (unit bone space!) and closes both
+        /// ends with domes, so limbs read as rounded capsules (no open tube ends or flat discs at joints and crown).
+        /// `startDome` / `endDome` are the dome depths in bone-length units (about world radius / world length).
         func addAnatomicalSegment(
             bone: AthleteBoneIndex,
             materialAtZ: (Float) -> UInt32,
             profileRadiusAtZ: (Float, Float) -> Float, // (zNorm, theta) -> radius multiplier around 1.0
-            capStart: Bool = true,
-            capEnd: Bool = true
+            startDome: Float = 0.14,
+            endDome: Float = 0.14,
+            ringCount: Int? = nil
         ) {
+            struct Ring {
+                var profileZ: Float
+                var z: Float
+                var radiusScale: Float
+                var normalZ: Float
+                var lateral: Float
+            }
             let baseVertex = UInt32(vertices.count)
             let slices = radialSlices
-            let rings = axialRings
+            let rings = ringCount ?? axialRings
+            let domeRings = max(1, rings / 2)
 
+            var ringList: [Ring] = []
+            // Start dome, pole first. Normal z is pre-scaled by the dome depth because the skinning matrix scales
+            // local z by the bone length and x/y by the (much smaller) radius.
+            for k in stride(from: domeRings, through: 1, by: -1) {
+                let phi = Float(k) / Float(domeRings) * (.pi / 2)
+                ringList.append(Ring(profileZ: 0, z: -startDome * sin(phi), radiusScale: cos(phi), normalZ: -startDome * sin(phi), lateral: cos(phi)))
+            }
             for r in 0...rings {
                 let z = Float(r) / Float(rings)
-                let mat = materialAtZ(z)
+                ringList.append(Ring(profileZ: z, z: z, radiusScale: 1, normalZ: 0, lateral: 1))
+            }
+            for k in 1...domeRings {
+                let phi = Float(k) / Float(domeRings) * (.pi / 2)
+                ringList.append(Ring(profileZ: 1, z: 1 + endDome * sin(phi), radiusScale: cos(phi), normalZ: endDome * sin(phi), lateral: cos(phi)))
+            }
+
+            for ring in ringList {
+                let mat = materialAtZ(ring.profileZ)
                 for s in 0...slices {
                     let u = Float(s) / Float(slices)
                     let theta = u * 2.0 * .pi
-                    let rad = profileRadiusAtZ(z, theta)
-                    let cx = cos(theta) * rad
-                    let cy = sin(theta) * rad
-                    var cz = z
-                    if capStart && r == 0 { cz = -0.08 * rad }
-                    if capEnd && r == rings { cz = 1.0 + 0.08 * rad }
-
-                    let nrm = SIMD3<Float>(cos(theta), sin(theta), (r == 0 && capStart) ? -0.5 : ((r == rings && capEnd) ? 0.5 : 0.0))
+                    let rad = profileRadiusAtZ(ring.profileZ, theta) * max(0, ring.radiusScale)
                     vertices.append(SkinnedMeshVertex(
-                        position: SIMD3<Float>(cx, cy, cz),
-                        normal: nrm,
-                        uv: SIMD2<Float>(u, z),
+                        position: SIMD3<Float>(cos(theta) * rad, sin(theta) * rad, ring.z),
+                        normal: SIMD3<Float>(cos(theta) * ring.lateral, sin(theta) * ring.lateral, ring.normalZ),
+                        uv: SIMD2<Float>(u, ring.profileZ),
                         boneIndex: bone.rawValue,
                         materialRegion: mat
                     ))
                 }
             }
 
-            let stride = UInt32(slices + 1)
-            for r in 0..<UInt32(rings) {
+            let ringStride = UInt32(slices + 1)
+            for r in 0..<UInt32(ringList.count - 1) {
                 for s in 0..<UInt32(slices) {
-                    let i0 = baseVertex + r * stride + s
+                    let i0 = baseVertex + r * ringStride + s
                     let i1 = i0 + 1
-                    let i2 = i0 + stride
+                    let i2 = i0 + ringStride
                     let i3 = i2 + 1
                     indices.append(contentsOf: [i0, i1, i2, i1, i3, i2])
                 }
@@ -284,7 +303,9 @@ public enum VeloraAthleteMeshBuilder {
         addAnatomicalSegment(
             bone: .pelvis,
             materialAtZ: { _ in 3 }, // MAT_SHORTS
-            profileRadiusAtZ: { z, _ in 0.92 + 0.12 * sin(z * .pi) }
+            profileRadiusAtZ: { z, _ in 0.92 + 0.12 * sin(z * .pi) },
+            startDome: 0.25,
+            endDome: 0.10
         )
 
         // 2. Torso & Athletic Chest / Jersey + Collar Trim
@@ -296,46 +317,41 @@ public enum VeloraAthleteMeshBuilder {
                 let vTaper = 0.84 + 0.24 * z
                 let chestContour = 1.0 + 0.06 * cos(2.0 * theta)
                 return vTaper * chestContour
-            }
+            },
+            startDome: 0.10,
+            endDome: 0.24 // rounded shoulders / trapezius instead of a flat-topped barrel
         )
 
         // 3. Neck (Skin)
         addAnatomicalSegment(
             bone: .neck,
             materialAtZ: { _ in 0 },
-            profileRadiusAtZ: { z, _ in 1.05 - 0.12 * z }
+            profileRadiusAtZ: { z, _ in 1.05 - 0.12 * z },
+            startDome: 0.10,
+            endDome: 0.10
         )
 
-        // 4. Sculpted Cranium, Jawline, Nose Bridge & Hair Crown
+        // 4. Sculpted Cranium, Jawline, Nose & Ears. The whole head is MAT_HEAD (8): face features, hairline,
+        // hairstyle and beard are drawn by the procedural head shader from uv (u = angle, 0 = forward; v = chin->crown),
+        // so every LOD gets the same face and the hairline does not depend on ring spacing.
         addAnatomicalSegment(
             bone: .head,
-            materialAtZ: { z in z > 0.64 ? 6 : 0 }, // MAT_HAIR crown + MAT_SKIN face
+            materialAtZ: { _ in 8 },
             profileRadiusAtZ: { z, theta in
-                // Tapered chin at z=0, cheekbones at z=0.45, rounded cranium at z=0.75, nose bridge protrusion along +X (theta ~ 0)
+                // Tapered chin at z=0, cheekbones at z=0.45, rounded cranium at z=0.75, nose along +X (theta ~ 0)
                 let verticalOval = sin(max(0.12, min(0.96, z)) * .pi) * 0.55 + 0.58
-                let noseBridge: Float = (includeFacialAndHairDetail && z > 0.32 && z < 0.62) ? max(0, cos(theta)) * 0.16 : 0.0
-                let hairVolume: Float = z > 0.64 ? 0.08 : 0.0
-                return verticalOval + noseBridge + hairVolume
-            }
+                let noseWindow = max(0, 1 - abs(z - 0.45) / 0.15)
+                let nose: Float = includeFacialAndHairDetail ? pow(max(0, cos(theta)), 6) * 0.16 * noseWindow : 0.0
+                let earWindow = max(0, 1 - abs(z - 0.50) / 0.10)
+                let ears: Float = includeFacialAndHairDetail ? pow(abs(sin(theta)), 8) * 0.07 * earWindow : 0.0
+                let chinTaper: Float = z < 0.3 ? (0.3 - z) * 0.25 * (1 - abs(cos(theta))) : 0.0
+                let hairVolume = 0.06 * MathUtil.clamp((z - 0.58) / 0.2, 0, 1)
+                return verticalOval + nose + ears + hairVolume - chinTaper
+            },
+            startDome: 0.12,
+            endDome: 0.22, // round crown
+            ringCount: includeFacialAndHairDetail ? axialRings + 3 : axialRings + 1
         )
-
-        // Readable eye/brow planes on Tier 0 & Tier 1
-        if includeFacialAndHairDetail {
-            for side: Float in [-1.0, 1.0] {
-                let b = UInt32(vertices.count)
-                let yEye = side * 0.34
-                let pts: [SIMD3<Float>] = [
-                    SIMD3<Float>(0.96, yEye - 0.12, 0.52),
-                    SIMD3<Float>(0.96, yEye + 0.12, 0.52),
-                    SIMD3<Float>(0.95, yEye - 0.12, 0.59),
-                    SIMD3<Float>(0.95, yEye + 0.12, 0.59)
-                ]
-                for pt in pts {
-                    vertices.append(SkinnedMeshVertex(position: pt, normal: SIMD3<Float>(1, 0, 0), uv: .zero, boneIndex: AthleteBoneIndex.head.rawValue, materialRegion: 7))
-                }
-                indices.append(contentsOf: [b, b + 1, b + 2, b + 1, b + 3, b + 2])
-            }
-        }
 
         // 5. Left & Right Arms (Short-Sleeve Jersey + Muscular Forearm + Hand)
         for (uArm, fArm, hand) in [
@@ -345,17 +361,23 @@ public enum VeloraAthleteMeshBuilder {
             addAnatomicalSegment(
                 bone: uArm,
                 materialAtZ: { z in z < 0.62 ? 1 : (z < 0.68 ? 2 : 0) }, // Jersey sleeve + cuff + bicep skin
-                profileRadiusAtZ: { z, _ in (z < 0.68 ? 1.12 : 0.96) * (1.05 - 0.14 * z) }
+                profileRadiusAtZ: { z, _ in (z < 0.68 ? 1.12 : 0.96) * (1.05 - 0.14 * z) },
+                startDome: 0.20,
+                endDome: 0.15
             )
             addAnatomicalSegment(
                 bone: fArm,
                 materialAtZ: { _ in 0 },
-                profileRadiusAtZ: { z, _ in 1.02 - 0.26 * z }
+                profileRadiusAtZ: { z, _ in 1.02 - 0.26 * z },
+                startDome: 0.15,
+                endDome: 0.12
             )
             addAnatomicalSegment(
                 bone: hand,
                 materialAtZ: { _ in 0 },
-                profileRadiusAtZ: { z, _ in 0.95 - 0.25 * z }
+                profileRadiusAtZ: { z, _ in 0.95 - 0.25 * z },
+                startDome: 0.20,
+                endDome: 0.35
             )
         }
 
@@ -367,7 +389,9 @@ public enum VeloraAthleteMeshBuilder {
             addAnatomicalSegment(
                 bone: thigh,
                 materialAtZ: { z in z < 0.56 ? 3 : 0 }, // MAT_SHORTS upper thigh -> MAT_SKIN quad/knee
-                profileRadiusAtZ: { z, _ in (z < 0.56 ? 1.14 : 1.0) * (1.08 - 0.24 * z) }
+                profileRadiusAtZ: { z, _ in (z < 0.56 ? 1.14 : 1.0) * (1.08 - 0.24 * z) },
+                startDome: 0.18,
+                endDome: 0.12
             )
             addAnatomicalSegment(
                 bone: shin,
@@ -376,7 +400,9 @@ public enum VeloraAthleteMeshBuilder {
                     // Realistic gastrocnemius calf swell around z=0.35 tapering cleanly to Achilles ankle at z=0.95
                     let calfSwell = sin(MathUtil.clamp((z - 0.1) * 1.4, 0, 1) * .pi) * 0.20
                     return 0.88 + calfSwell - 0.22 * z
-                }
+                },
+                startDome: 0.12,
+                endDome: 0.10
             )
             addAnatomicalSegment(
                 bone: foot,
@@ -385,7 +411,9 @@ public enum VeloraAthleteMeshBuilder {
                     let archTaper = 1.02 - 0.22 * z
                     let soleFlatten: Float = theta > .pi ? 0.82 : 1.05
                     return archTaper * soleFlatten
-                }
+                },
+                startDome: 0.25, // heel
+                endDome: 0.30    // rounded toe box
             )
         }
 
@@ -417,7 +445,7 @@ public enum VeloraStadiumMeshBuilder {
         awayColor: RGBColor
     ) -> StadiumSceneMeshes {
         let pitchMesh = buildPitchQuad(device: device, pitch: pitch)
-        let archMesh = buildStadiumBowlAndFloodlights(device: device, pitch: pitch)
+        let archMesh = buildStadiumBowlAndFloodlights(device: device, pitch: pitch, homeColor: homeColor, awayColor: awayColor)
         let framesMesh = buildGoalFrames(device: device, pitch: pitch)
         let netMesh = buildSubdividedGoalNet(device: device, pitch: pitch)
         let ballMesh = buildFootballSphere(device: device, radius: BallState.radius)
@@ -490,53 +518,100 @@ public enum VeloraStadiumMeshBuilder {
         return makeGPUBuffer(device: device, verts: verts, inds: inds)
     }
 
-    private static func buildStadiumBowlAndFloodlights(device: MTLDevice, pitch: PitchDimensions) -> GPUMeshBuffer {
+    private static func buildStadiumBowlAndFloodlights(
+        device: MTLDevice,
+        pitch: PitchDimensions,
+        homeColor: RGBColor,
+        awayColor: RGBColor
+    ) -> GPUMeshBuffer {
         var verts: [StaticWorldVertex] = []
         var inds: [UInt32] = []
 
         let hx = pitch.halfLength + 7.5
         let hy = pitch.halfWidth + 6.5
-        let midnightConcrete = SIMD4<Float>(0.055, 0.082, 0.145, 1.0)
+        let standConcrete    = SIMD4<Float>(0.17, 0.19, 0.24, 1.0)
         let copperTrim       = SIMD4<Float>(0.784, 0.459, 0.267, 1.0)
         let darkRoof         = SIMD4<Float>(0.035, 0.052, 0.095, 1.0)
-        let ledBoardNavy     = SIMD4<Float>(0.065, 0.110, 0.210, 1.0)
         let floodlightGlow   = SIMD4<Float>(1.000, 0.965, 0.890, 0.96) // Unlit emissive panel!
+        let homeVec = SIMD3<Float>(homeColor.r, homeColor.g, homeColor.b)
+        let awayVec = SIMD3<Float>(awayColor.r, awayColor.g, awayColor.b)
+        // Seat rows: club colour lifted toward grey so dark kits still read against the concrete
+        func seatColor(_ club: SIMD3<Float>) -> SIMD4<Float> {
+            SIMD4<Float>(club * 0.75 + SIMD3<Float>(repeating: 0.12), 1.0)
+        }
+        // Alpha 0.50 = animated LED board (see veloraLEDBoard in the shader); rgb tints the club-colour scene
+        let ledBoard = SIMD4<Float>(homeVec, 0.5)
 
         // Perimeter LED advertising hoardings with copper top rail
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, hy - 0.4, 0), maxP: SIMD3(hx, hy, 1.05), color: ledBoardNavy)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, hy - 0.4, 0), maxP: SIMD3(hx, hy, 1.05), color: ledBoard)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, hy - 0.42, 1.02), maxP: SIMD3(hx, hy + 0.02, 1.12), color: copperTrim)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, -hy, 0), maxP: SIMD3(hx, -hy + 0.4, 1.05), color: ledBoardNavy)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(hx - 0.4, -hy, 0), maxP: SIMD3(hx, hy, 1.05), color: ledBoardNavy)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, -hy, 0), maxP: SIMD3(-hx + 0.4, hy, 1.05), color: ledBoardNavy)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, -hy, 0), maxP: SIMD3(hx, -hy + 0.4, 1.05), color: ledBoard)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(hx - 0.4, -hy, 0), maxP: SIMD3(hx, hy, 1.05), color: ledBoard)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx, -hy, 0), maxP: SIMD3(-hx + 0.4, hy, 1.05), color: ledBoard)
 
-        // 4 Tiered Stadium Stands (North, South, East, West) + Cantilever Roof Canopies
+        // 8-tier stands on all four sides, each tier with a row of club-coloured seat backs behind the fans
         for tier in 0..<8 {
             let step = Float(tier)
             let z0 = 0.6 + step * 1.45
             let z1 = z0 + 1.48
             let d0 = step * 2.1
             let d1 = d0 + 2.15
+            let seatD0 = d0 + 1.45
+            let seatD1 = d0 + 1.62
+            let sideSeats = seatColor(homeVec)
+            let awayEndSeats = seatColor(tier % 2 == 0 ? awayVec : homeVec)
             // North & South sideline stands
-            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, hy + 1.2 + d0, z0), maxP: SIMD3(hx + d0, hy + 1.2 + d1, z1), color: midnightConcrete)
-            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, -hy - 1.2 - d1, z0), maxP: SIMD3(hx + d0, -hy - 1.2 - d0, z1), color: midnightConcrete)
-            // East & West goal-end stands
-            appendBox(verts: &verts, inds: &inds, minP: SIMD3(hx + 1.2 + d0, -hy - d0, z0), maxP: SIMD3(hx + 1.2 + d1, hy + d0, z1), color: midnightConcrete)
-            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 1.2 - d1, -hy - d0, z0), maxP: SIMD3(-hx - 1.2 - d0, hy + d0, z1), color: midnightConcrete)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, hy + 1.2 + d0, z0), maxP: SIMD3(hx + d0, hy + 1.2 + d1, z1), color: standConcrete)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, -hy - 1.2 - d1, z0), maxP: SIMD3(hx + d0, -hy - 1.2 - d0, z1), color: standConcrete)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, hy + 1.2 + seatD0, z1), maxP: SIMD3(hx + d0, hy + 1.2 + seatD1, z1 + 0.42), color: sideSeats)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - d0, -hy - 1.2 - seatD1, z1), maxP: SIMD3(hx + d0, -hy - 1.2 - seatD0, z1 + 0.42), color: sideSeats)
+            // East & West goal-end stands (East is the away end)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(hx + 1.2 + d0, -hy - d0, z0), maxP: SIMD3(hx + 1.2 + d1, hy + d0, z1), color: standConcrete)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 1.2 - d1, -hy - d0, z0), maxP: SIMD3(-hx - 1.2 - d0, hy + d0, z1), color: standConcrete)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(hx + 1.2 + seatD0, -hy - d0, z1), maxP: SIMD3(hx + 1.2 + seatD1, hy + d0, z1 + 0.42), color: awayEndSeats)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 1.2 - seatD1, -hy - d0, z1), maxP: SIMD3(-hx - 1.2 - seatD0, hy + d0, z1 + 0.42), color: sideSeats)
         }
 
-        // Cantilever Stadium Roof Canopies with Burnished Copper Fascia
+        // Cantilever roof canopies with burnished copper fascia and a lit strip along the leading edge
         let roofZ: Float = 15.2
+        let roofLight = SIMD4<Float>(0.95, 0.92, 0.84, 0.96)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 4, roofZ), maxP: SIMD3(hx + 18, hy + 20, roofZ + 0.8), color: darkRoof)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 3.7, roofZ - 0.15), maxP: SIMD3(hx + 18, hy + 4.1, roofZ + 0.35), color: copperTrim)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, hy + 4.1, roofZ - 0.22), maxP: SIMD3(hx + 18, hy + 4.6, roofZ - 0.12), color: roofLight)
         appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 20, roofZ), maxP: SIMD3(hx + 18, -hy - 4, roofZ + 0.8), color: darkRoof)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.1, roofZ - 0.15), maxP: SIMD3(hx + 18, -hy - 3.7, roofZ + 0.35), color: copperTrim)
+        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-hx - 18, -hy - 4.6, roofZ - 0.22), maxP: SIMD3(hx + 18, -hy - 4.1, roofZ - 0.12), color: roofLight)
 
-        // 4 Iconic Corner Floodlight Masts & Warm/Cool Stadium LED Banks
+        // 4 corner floodlight masts with LED banks
         for sx: Float in [-1.0, 1.0] {
             for sy: Float in [-1.0, 1.0] {
                 let mx = sx * (hx + 16.0)
                 let my = sy * (hy + 15.0)
-                appendBox(verts: &verts, inds: &inds, minP: SIMD3(mx - 0.7, my - 0.7, 0), maxP: SIMD3(mx + 0.7, my + 0.7, 28.0), color: midnightConcrete)
+                appendBox(verts: &verts, inds: &inds, minP: SIMD3(mx - 0.7, my - 0.7, 0), maxP: SIMD3(mx + 0.7, my + 0.7, 28.0), color: standConcrete)
                 appendBox(verts: &verts, inds: &inds, minP: SIMD3(mx - 3.2, my - 1.2, 25.5), maxP: SIMD3(mx + 3.2, my + 1.2, 29.5), color: floodlightGlow)
+            }
+        }
+
+        // Team dugouts on the south touchline: smoked-glass shells, copper roof edge, lit bench strip
+        let dugoutGlass = SIMD4<Float>(0.08, 0.11, 0.16, 1.0)
+        let benchLight = SIMD4<Float>(0.55, 0.75, 0.95, 0.96)
+        for sx: Float in [-1.0, 1.0] {
+            let x0 = sx > 0 ? Float(5.5) : Float(-13.5)
+            let y0 = -pitch.halfWidth - 5.6
+            let y1 = -pitch.halfWidth - 3.9
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(x0, y0, 0), maxP: SIMD3(x0 + 8.0, y1, 1.9), color: dugoutGlass)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(x0 - 0.1, y0 - 0.1, 1.9), maxP: SIMD3(x0 + 8.1, y1 + 0.15, 2.02), color: copperTrim)
+            appendBox(verts: &verts, inds: &inds, minP: SIMD3(x0 + 0.2, y1 + 0.01, 0.55), maxP: SIMD3(x0 + 7.8, y1 + 0.05, 0.62), color: benchLight)
+        }
+
+        // Corner flags (visual only)
+        let flagPole = SIMD4<Float>(0.92, 0.92, 0.90, 1.0)
+        for sx: Float in [-1.0, 1.0] {
+            for sy: Float in [-1.0, 1.0] {
+                let cx = sx * pitch.halfLength
+                let cy = sy * pitch.halfWidth
+                appendBox(verts: &verts, inds: &inds, minP: SIMD3(cx - 0.02, cy - 0.02, 0), maxP: SIMD3(cx + 0.02, cy + 0.02, 1.5), color: flagPole)
+                appendBox(verts: &verts, inds: &inds, minP: SIMD3(cx - 0.01, cy, 1.22), maxP: SIMD3(cx + 0.01, cy - sy * 0.36, 1.48), color: copperTrim)
             }
         }
 
@@ -662,12 +737,31 @@ public enum VeloraStadiumMeshBuilder {
         return makeGPUBuffer(device: device, verts: verts, inds: inds)
     }
 
+    /// Seated supporter (local -Y faces the pitch). Each box is tagged with its part in uv.x for the crowd shader:
+    /// 0 torso, 1 head, 2 hair, 3 left arm, 4 right arm, 5 scarf, 6 legs. Bottom faces are skipped except on arms.
     private static func buildSpectatorLowPoly(device: MTLDevice) -> GPUMeshBuffer {
         var verts: [StaticWorldVertex] = []
         var inds: [UInt32] = []
-        // Torso + head silhouette in 2 compact boxes (12 triangles per GPU-instanced supporter!)
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-0.22, -0.14, 0.0), maxP: SIMD3(0.22, 0.14, 0.56), color: SIMD4(1, 1, 1, 1))
-        appendBox(verts: &verts, inds: &inds, minP: SIMD3(-0.11, -0.11, 0.56), maxP: SIMD3(0.11, 0.11, 0.80), color: SIMD4(0.82, 0.68, 0.58, 1))
+        func part(_ tag: Float, _ minP: SIMD3<Float>, _ maxP: SIMD3<Float>) {
+            let start = verts.count
+            appendBox(verts: &verts, inds: &inds, minP: minP, maxP: maxP, color: SIMD4(1, 1, 1, 1))
+            for i in start..<verts.count {
+                verts[i].uv = SIMD2<Float>(tag, 0)
+            }
+            // appendBox emits the bottom (-Z) face second: drop its 6 indices, except on arms, whose hand end
+            // points up when the fan waves
+            if tag != 3 && tag != 4 {
+                let bottomFaceFirstIndex = inds.count - 30
+                inds.removeSubrange(bottomFaceFirstIndex..<(bottomFaceFirstIndex + 6))
+            }
+        }
+        part(0, SIMD3(-0.22, -0.13, 0.0), SIMD3(0.22, 0.13, 0.52))     // torso + shoulders
+        part(1, SIMD3(-0.10, -0.11, 0.55), SIMD3(0.10, 0.09, 0.79))    // head
+        part(2, SIMD3(-0.106, -0.07, 0.72), SIMD3(0.106, 0.10, 0.815)) // hair / cap
+        part(3, SIMD3(-0.31, -0.06, 0.18), SIMD3(-0.22, 0.06, 0.52))   // left arm (pivots at the shoulder)
+        part(4, SIMD3(0.22, -0.06, 0.18), SIMD3(0.31, 0.06, 0.52))     // right arm
+        part(5, SIMD3(-0.34, -0.025, 0.50), SIMD3(0.34, 0.025, 0.60))  // scarf (only scarf holders show it)
+        part(6, SIMD3(-0.19, -0.44, 0.0), SIMD3(0.19, -0.12, 0.15))    // thighs
         return makeGPUBuffer(device: device, verts: verts, inds: inds)
     }
 
@@ -689,13 +783,13 @@ public enum VeloraStadiumMeshBuilder {
 
         for tier in 0..<8 {
             let step = Float(tier)
-            let z = 1.95 + step * 1.45
-            let d = step * 2.1 + 1.0
+            let z = 2.02 + step * 1.45
+            let d = step * 2.1 + 0.95
 
             // North & South stands
-            for x in stride(from: -hx - d + 1.0, through: hx + d - 1.0, by: 1.05) {
+            for x in stride(from: -hx - d + 1.0, through: hx + d - 1.0, by: 0.85) {
                 for sy: Float in [-1.0, 1.0] {
-                    if rng.nextFloat() < 0.86 {
+                    if rng.nextFloat() < 0.88 {
                         let y = sy * (hy + 1.2 + d)
                         let isAwaySection = (x > hx * 0.45 && sy < 0)
                         let baseCol = isAwaySection ? awayVec : (rng.nextFloat() < 0.72 ? homeVec : neutralNavy)
@@ -708,9 +802,9 @@ public enum VeloraStadiumMeshBuilder {
                 }
             }
             // East & West goal-end stands
-            for y in stride(from: -hy - d + 1.5, through: hy + d - 1.5, by: 1.15) {
+            for y in stride(from: -hy - d + 1.5, through: hy + d - 1.5, by: 0.9) {
                 for sx: Float in [-1.0, 1.0] {
-                    if rng.nextFloat() < 0.84 {
+                    if rng.nextFloat() < 0.86 {
                         let x = sx * (hx + 1.2 + d)
                         let baseCol = (sx > 0 && rng.nextFloat() < 0.55) ? awayVec : (rng.nextFloat() < 0.78 ? homeVec : neutralNavy)
                         let shade = rng.nextFloat(in: 0.78...1.12)

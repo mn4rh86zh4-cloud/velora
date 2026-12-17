@@ -23,6 +23,7 @@ constant uint MAT_SOCKS           = 4;
 constant uint MAT_BOOTS           = 5;
 constant uint MAT_HAIR            = 6;
 constant uint MAT_FACE_DETAIL     = 7;
+constant uint MAT_HEAD            = 8;  // whole head: face, ears, hairline, hairstyle & beard are shaded procedurally
 
 struct SkinnedVertexIn {
     float3  position       [[attribute(0)]];
@@ -43,6 +44,7 @@ struct AthleteUniforms {
     float4   bootColor;
     float4   hairColor;
     uint4    kitMeta; // x = patternStyle (0..5), y = shirtNumber, z = isControlledCursor, w = lodTier
+    uint4    faceMeta; // x = hairStyle (0..7, HairStyleType order), y = facial hair (0 none, 1 stubble, 2 beard), z = seed, w = 0
 };
 
 struct SkinnedVertexOut {
@@ -103,6 +105,163 @@ static float evaluateKitPatternMask(uint pattern, float2 uv) {
     }
 }
 
+// MARK: - Procedural Head (face features, ears, hairline, 8 hairstyles, facial hair)
+// Head UV: u = angle around the head (0 = facing forward), v = 0 at the chin up to 1 at the crown.
+// Every feature edge is anti-aliased with fwidth so faces do not shimmer at gameplay distance.
+
+static float veloraHash21(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+static float veloraValueNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 w = f * f * (3.0 - 2.0 * f);
+    float a = veloraHash21(i);
+    float b = veloraHash21(i + float2(1.0, 0.0));
+    float c = veloraHash21(i + float2(0.0, 1.0));
+    float d = veloraHash21(i + float2(1.0, 1.0));
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+/// 1 inside the ellipse, 0 outside, with a one-pixel soft edge.
+static float veloraEllipse(float2 p, float2 center, float2 radius) {
+    float d = length((p - center) / radius) - 1.0;
+    float aa = max(fwidth(d), 0.001);
+    return 1.0 - smoothstep(-aa, aa, d);
+}
+
+/// Hairline height in v as `a` goes from the forehead (0) past the temples and ears to the nape (0.5).
+static float veloraHairline(float a, float front, float side, float back) {
+    float toSide = smoothstep(0.05, 0.20, a);
+    float toBack = smoothstep(0.28, 0.46, a);
+    return mix(mix(front, side, toSide), back, toBack);
+}
+
+struct HeadShade {
+    float3 albedo;
+    float  roughness;
+    float  specStrength;
+    float  wrap;
+};
+
+static HeadShade shadeProceduralHead(float2 uv, constant AthleteUniforms& athlete) {
+    float fu = uv.x > 0.5 ? uv.x - 1.0 : uv.x;
+    float a = fabs(fu);
+    float v = uv.y;
+    float2 p = float2(fu, v);
+    float2 pm = float2(a, v); // mirrored, so one definition draws both eyes, brows, ears
+    uint style = athlete.faceMeta.x;
+    uint facialHair = athlete.faceMeta.y;
+    float seed = float(athlete.faceMeta.z) * 0.137;
+    bool detailed = athlete.kitMeta.w < 2u;
+    float3 skin = athlete.skinColor.rgb;
+    float3 hairCol = athlete.hairColor.rgb;
+
+    // Skin: soft tonal variation, warm cheeks, eye sockets
+    float3 col = skin;
+    if (detailed) {
+        col *= 1.0 + (veloraValueNoise(p * float2(70.0, 40.0) + seed) - 0.5) * 0.05;
+    }
+    col *= mix(float3(1.0), float3(1.05, 0.97, 0.95), veloraEllipse(pm, float2(0.085, 0.42), float2(0.05, 0.08)));
+    col *= mix(1.0, 0.80, veloraEllipse(pm, float2(0.052, 0.565), float2(0.038, 0.045)) * 0.85);
+
+    // Ears
+    float ear = veloraEllipse(pm, float2(0.25, 0.50), float2(0.035, 0.085));
+    col = mix(col, col * float3(0.92, 0.82, 0.80), ear * 0.6);
+    col *= mix(1.0, 0.7, veloraEllipse(pm, float2(0.25, 0.50), float2(0.014, 0.04)) * ear);
+
+    // Nose: bridge highlight and nostrils
+    col *= 1.0 + 0.06 * veloraEllipse(p, float2(0.0, 0.48), float2(0.012, 0.09));
+    col *= mix(1.0, 0.45, veloraEllipse(pm, float2(0.014, 0.395), float2(0.008, 0.006)));
+
+    // Lips and mouth line
+    float lips = veloraEllipse(p, float2(0.0, 0.30), float2(0.036, 0.014));
+    col = mix(col, skin * float3(0.80, 0.56, 0.54), lips * 0.85);
+    col *= mix(1.0, 0.55, veloraEllipse(p, float2(0.0, 0.302), float2(0.032, 0.0035)));
+
+    // Facial hair: stubble or a full beard along the jaw, with a moustache
+    if (facialHair > 0u) {
+        float jaw = (1.0 - smoothstep(0.40, 0.46, v)) * (1.0 - smoothstep(0.20, 0.27, a));
+        float moustache = veloraEllipse(p, float2(0.0, 0.336), float2(0.040, 0.012));
+        float region = max(jaw * (1.0 - lips), moustache);
+        float grain = detailed ? veloraValueNoise(p * float2(260.0, 160.0) + seed) : 0.5;
+        float amount = (facialHair == 1u ? 0.32 : 0.82) * region * (0.7 + 0.6 * grain);
+        col = mix(col, hairCol * 0.85, saturate(amount));
+    }
+
+    // Eyes: sclera, iris and the upper lid line
+    float eyeWhite = veloraEllipse(pm, float2(0.052, 0.552), float2(0.021, 0.0105));
+    float iris = veloraEllipse(pm, float2(0.050, 0.552), float2(0.0095, 0.0105));
+    float lid = veloraEllipse(pm, float2(0.052, 0.560), float2(0.023, 0.0045));
+    col = mix(col, float3(0.80, 0.78, 0.74), eyeWhite);
+    col = mix(col, float3(0.16, 0.10, 0.06), iris * eyeWhite);
+    col = mix(col, skin * 0.35, lid * 0.8);
+
+    // Brows, drooping slightly at the outer ends
+    float2 browP = float2(a, v + 6.0 * (a - 0.055) * (a - 0.055));
+    float brow = veloraEllipse(browP, float2(0.055, 0.618), float2(0.033, 0.0075));
+    col = mix(col, hairCol * 0.75, brow * 0.9);
+
+    // Hairstyle: hairline shape and density per style (HairStyleType order)
+    float front = 0.70, side = 0.57, back = 0.32, density = 1.0;
+    if (style == 0u) {          // buzz
+        front = 0.735; side = 0.60; back = 0.40; density = 0.55;
+    } else if (style == 1u) {   // fade: full on top, fading to skin over the ears
+        front = 0.72; side = 0.60; back = 0.42;
+        density = mix(1.0, 0.15 + 0.85 * smoothstep(0.60, 0.82, v), smoothstep(0.10, 0.18, a));
+    } else if (style == 2u) {   // curls
+        front = 0.68; side = 0.55; back = 0.30;
+    } else if (style == 3u) {   // locs reaching the neck
+        front = 0.69; side = 0.40; back = 0.04;
+    } else if (style == 4u) {   // textured crop
+        front = 0.70; side = 0.585; back = 0.36;
+    } else if (style == 5u) {   // swept waves
+        front = 0.715; side = 0.565; back = 0.30;
+    } else if (style == 6u) {   // headband
+        front = 0.70; side = 0.56; back = 0.30;
+    } else {                    // top knot with short sides
+        front = 0.72; side = 0.60; back = 0.42;
+        density = mix(1.0, 0.6, smoothstep(0.12, 0.2, a) * (1.0 - smoothstep(0.80, 0.88, v)));
+    }
+    float hairline = veloraHairline(a, front, side, back);
+    float edge = max(fwidth(v), 0.004);
+    float coverage = smoothstep(hairline - edge, hairline + edge, v);
+    if (style != 3u) {
+        coverage *= 1.0 - ear * 0.9; // short styles keep the ears visible
+    }
+
+    float n1 = detailed ? veloraValueNoise(float2(fu * 140.0, v * 34.0) + seed) : 0.5;
+    float strands = n1;
+    if (style == 2u) {
+        strands = smoothstep(0.25, 0.75, detailed ? veloraValueNoise(p * float2(180.0, 110.0) + seed) : 0.5);
+    } else if (style == 3u) {
+        strands = 0.5 + 0.5 * sin(fu * 6.2832 * 22.0 + n1 * 2.0);
+    } else if (style == 5u || style == 6u) {
+        strands = 0.5 + 0.5 * sin(v * 90.0 + fu * 50.0 + n1 * 3.0);
+    }
+    float hairMask = saturate(coverage * density);
+    col = mix(col, hairCol * (0.70 + 0.50 * strands), hairMask);
+
+    if (style == 6u) {
+        float band = 1.0 - smoothstep(0.022 - edge, 0.022 + edge, fabs(v - 0.745));
+        col = mix(col, athlete.shirtSecondaryColor.rgb, band);
+        hairMask *= 1.0 - band;
+    }
+    if (style == 7u) {
+        col *= mix(1.0, 0.82, veloraEllipse(p, float2(0.0, 0.93), float2(0.09, 0.05))); // knot shadow on the crown
+    }
+
+    HeadShade outShade;
+    outShade.albedo = col;
+    outShade.roughness = mix(0.52, 0.62, hairMask);
+    outShade.specStrength = mix(0.11, 0.08 + 0.12 * strands, hairMask);
+    outShade.wrap = mix(0.18, 0.02, hairMask);
+    return outShade;
+}
+
 fragment float4 athleteFragment(
     SkinnedVertexOut in [[stage_in]],
     constant FrameUniforms& frame [[buffer(1)]],
@@ -118,7 +277,13 @@ fragment float4 athleteFragment(
     float specStrength = 0.08;
     float wrapSubsurface = 0.0;
 
-    if (in.materialRegion == MAT_SKIN) {
+    if (in.materialRegion == MAT_HEAD) {
+        HeadShade head = shadeProceduralHead(in.uv, athlete);
+        albedo = head.albedo;
+        roughness = head.roughness;
+        specStrength = head.specStrength;
+        wrapSubsurface = head.wrap;
+    } else if (in.materialRegion == MAT_SKIN) {
         albedo = athlete.skinColor.rgb;
         // Restrained natural skin highlight & warm wrap lighting
         roughness = mix(0.56, 0.38, frame.floodlightDir.w);
@@ -173,8 +338,10 @@ fragment float4 athleteFragment(
     float fresnelRim = pow(1.0 - max(0.0, dot(N, V)), 3.5) * 0.14;
 
     float groundAO = smoothstep(0.0, 0.38, in.worldPos.z) * 0.35 + 0.65;
+    // Warm light scattering through skin where the wrap term reaches past the terminator
+    float3 subsurface = albedo * float3(0.20, 0.07, 0.05) * wrapSubsurface * saturate(dot(N, L) + 0.6);
     float3 lit = albedo * (ambient * 0.62 + frame.floodlightColor.rgb * (NdotL1 * 0.85 + NdotL2)) * groundAO
-               + frame.floodlightColor.rgb * (spec + fresnelRim);
+               + frame.floodlightColor.rgb * (spec + fresnelRim + subsurface);
 
     return float4(lit, 1.0);
 }
@@ -322,6 +489,35 @@ fragment float4 pitchTurfFragment(
     return float4(finalRGB, 1.0);
 }
 
+/// Perimeter LED boards: 8 m panels that cycle between original Velora graphics (scrolling chevrons, a copper wave,
+/// club-colour blocks and a pulsing ring logo). Only the pitch-facing side glows; the back stays dark.
+static float3 veloraLEDBoard(float3 worldPos, float3 N, float t, float3 clubTint) {
+    float along = fabs(N.x) > 0.5 ? worldPos.y : worldPos.x;
+    float h = saturate((worldPos.z - 0.08) / 0.92);
+    float panel = floor(along / 8.0);
+    float local = fract(along / 8.0);
+    float scene = fract((panel + floor(t / 6.0)) * 0.25) * 4.0;
+    float3 copper = float3(1.00, 0.55, 0.26);
+    float3 teal = float3(0.10, 0.80, 0.78);
+    float3 col;
+    if (scene < 1.0) {
+        float chevron = step(0.5, fract(local * 6.0 - fabs(h - 0.5) * 1.6 - t * 0.8));
+        col = mix(float3(0.03, 0.06, 0.14), copper, chevron * 0.9);
+    } else if (scene < 2.0) {
+        float wave = smoothstep(0.06, 0.0, fabs(h - 0.5 - 0.28 * sin(local * 12.566 + t * 2.0)));
+        col = mix(float3(0.02, 0.10, 0.16), teal, wave) + copper * 0.15 * h;
+    } else if (scene < 3.0) {
+        float blocks = step(0.5, fract(local * 3.0 + t * 0.25));
+        col = mix(clubTint * 0.9 + 0.05, float3(0.95), blocks * step(0.3, h) * step(h, 0.7));
+    } else {
+        float ring = smoothstep(0.05, 0.0, fabs(length(float2((local - 0.5) * 8.0, (h - 0.5) * 1.6)) - (0.55 + 0.1 * sin(t * 3.0))));
+        col = mix(float3(0.04, 0.04, 0.08), copper, ring) + teal * 0.08;
+    }
+    float pixelGrid = 0.85 + 0.15 * step(0.25, fract(along * 18.0)) * step(0.25, fract(worldPos.z * 18.0));
+    float facesPitch = step(0.5, fabs(N.x) + fabs(N.y)); // side faces only; the top rail stays matte
+    return col * pixelGrid * (0.15 + 1.05 * facesPitch);
+}
+
 fragment float4 staticLitFragment(
     StaticMeshVertexOut in [[stage_in]],
     constant FrameUniforms& frame [[buffer(1)]]
@@ -329,7 +525,11 @@ fragment float4 staticLitFragment(
     float3 N = normalize(in.worldNormal);
     float3 L = normalize(frame.floodlightDir.xyz);
     float ndotl = max(0.18, dot(N, L) * 0.65 + 0.35);
-    // Support emissive floodlight panels via alpha > 1.5 convention or bright color
+    // Alpha 0.50 marks the perimeter LED boards: animated, emissive panels with original Velora graphics
+    if (fabs(in.color.a - 0.5) < 0.02) {
+        return float4(veloraLEDBoard(in.worldPos, N, frame.cameraWorldPos.w, in.color.rgb), 1.0);
+    }
+    // Emissive panels (floodlights, markers) carry alpha < 0.99
     if (in.color.a < 0.99) {
         return in.color;
     }
@@ -344,6 +544,21 @@ struct CrowdInstanceData {
     float4 clubColor;        // rgb = supporter scarf/shirt color, w = scale
 };
 
+constant float3 kCrowdSkinTones[6] = {
+    float3(0.96, 0.80, 0.69), float3(0.87, 0.67, 0.52), float3(0.72, 0.52, 0.38),
+    float3(0.55, 0.38, 0.26), float3(0.40, 0.27, 0.18), float3(0.28, 0.19, 0.13)
+};
+constant float3 kCrowdHairTones[5] = {
+    float3(0.06, 0.05, 0.05), float3(0.22, 0.14, 0.08), float3(0.55, 0.40, 0.22),
+    float3(0.62, 0.60, 0.58), float3(0.12, 0.09, 0.07)
+};
+
+static float veloraHash11(float n) {
+    return fract(sin(n * 12.9898 + 78.233) * 43758.5453);
+}
+
+/// Crowd mesh parts are tagged in uv.x: 0 torso, 1 head, 2 hair, 3 left arm, 4 right arm, 5 scarf, 6 legs.
+/// uv.y on arm vertices is 0 at the shoulder and 1 at the hand.
 vertex StaticMeshVertexOut instancedCrowdVertex(
     StaticMeshVertexIn in [[stage_in]],
     uint instanceID [[instance_id]],
@@ -353,15 +568,68 @@ vertex StaticMeshVertexOut instancedCrowdVertex(
     CrowdInstanceData inst = instances[instanceID];
     float t = frame.cameraWorldPos.w;
     float excitement = frame.floodlightColor.w;
-    float bounceFreq = mix(2.2, 6.8, excitement);
-    float bounceAmp  = mix(0.03, 0.24, excitement);
-    float jumpZ = max(0.0, sin(t * bounceFreq + inst.positionAndPhase.w)) * bounceAmp;
+    float phase = inst.positionAndPhase.w;
+    float id = float(instanceID);
+    float h1 = veloraHash11(id);
+    float h2 = veloraHash11(id + 17.0);
+    float h3 = veloraHash11(id + 41.0);
+    float h4 = veloraHash11(id + 73.0);
+    uint part = uint(in.uv.x + 0.5);
 
-    float3 worldPos = inst.positionAndPhase.xyz + in.position * inst.clubColor.w + float3(0.0, 0.0, jumpZ);
+    // Face the pitch: sideline stands face +/-Y, goal-end stands face +/-X
+    float2 base = inst.positionAndPhase.xy;
+    bool endStand = (fabs(base.x) - frame.ambientSkyColor.w) > (fabs(base.y) - frame.ambientTurfColor.w);
+    float2 facing = endStand ? float2(-sign(base.x), 0.0) : float2(0.0, -sign(base.y));
+    float2 rowDir = float2(-facing.y, facing.x);
+
+    // Arms: waving and clapping rise with excitement; scarf holders keep theirs up
+    bool scarfHolder = h1 < 0.18;
+    float wave = 0.55 + 0.45 * sin(t * mix(2.0, 5.5, excitement) + phase);
+    float raise = scarfHolder ? (0.88 + 0.08 * sin(t * 2.6 + phase)) : smoothstep(0.30, 0.95, excitement) * wave * step(0.25, h2);
+    float3 local = in.position;
+    float3 nrm = in.normal;
+    if (part == 3u || part == 4u) {
+        float sideSign = part == 3u ? -1.0 : 1.0;
+        float3 pivot = float3(sideSign * 0.25, 0.0, 0.52);
+        float3 rel = local - pivot;
+        float phi = raise * 2.75 * (-sideSign);
+        float c = cos(phi), sn = sin(phi);
+        local = pivot + float3(rel.x * c + rel.z * sn, rel.y, -rel.x * sn + rel.z * c);
+        nrm = float3(nrm.x * c + nrm.z * sn, nrm.y, -nrm.x * sn + nrm.z * c);
+    } else if (part == 5u) {
+        if (!scarfHolder) {
+            local = float3(0.0, 0.0, 0.5); // collapsed: no scarf
+        } else {
+            local.x *= mix(0.55, 1.0, raise);
+            local.z += raise * 0.48;
+        }
+    }
+
+    float jumpZ = max(0.0, sin(t * mix(2.2, 6.8, excitement) + phase)) * mix(0.02, 0.22, excitement);
+    float scale = inst.clubColor.w;
+    float3 rotated = float3(rowDir * local.x + facing * -local.y, local.z) * scale;
+    float3 worldPos = inst.positionAndPhase.xyz + rotated + float3(0.0, 0.0, jumpZ);
+
+    // Clothing: club colour for most, some neutral jackets; varied skin and hair
+    float3 club = inst.clubColor.rgb;
+    float3 jacket = h3 < 0.22 ? mix(float3(0.85, 0.86, 0.88), float3(0.10, 0.11, 0.13), step(0.11, h3)) : club;
+    float3 col;
+    if (part == 1u) {
+        col = kCrowdSkinTones[min(uint(h4 * 6.0), 5u)];
+    } else if (part == 2u) {
+        col = h2 > 0.85 ? club : kCrowdHairTones[min(uint(h3 * 5.0), 4u)]; // some wear a club cap
+    } else if (part == 5u) {
+        col = h4 < 0.5 ? club : float3(0.94);
+    } else if (part == 6u) {
+        col = mix(float3(0.07, 0.08, 0.11), float3(0.16, 0.20, 0.30), h2); // dark trousers / denim
+    } else {
+        col = jacket;
+    }
+
     StaticMeshVertexOut out;
     out.worldPos = worldPos;
-    out.worldNormal = in.normal;
-    out.color = float4(inst.clubColor.rgb * in.color.rgb, 1.0);
+    out.worldNormal = float3(rowDir * nrm.x + facing * -nrm.y, nrm.z);
+    out.color = float4(col, 1.0);
     out.uv = in.uv;
     out.clipPos = frame.viewProjMatrix * float4(worldPos, 1.0);
     return out;

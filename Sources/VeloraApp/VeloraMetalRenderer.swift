@@ -43,6 +43,7 @@ private struct AthleteUniformsGPU {
     var bootColor: SIMD4<Float>
     var hairColor: SIMD4<Float>
     var kitMeta: SIMD4<UInt32>
+    var faceMeta: SIMD4<UInt32> // x = hairStyle, y = facial hair (0 none, 1 stubble, 2 beard), z = seed
 }
 
 private struct GoalNetUniformsGPU {
@@ -88,8 +89,12 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
     private let depthStateReadWrite: MTLDepthStencilState
     private let depthStateReadOnly: MTLDepthStencilState
 
-    // Dynamic Offscreen Render Target (Base 1280 x 592)
+    // Dynamic Offscreen Render Target (Base 1280 x 592). With 4x MSAA the scene renders into memoryless
+    // multisample colour/depth that is resolved on-tile into offscreenColorTex, so edges (pitch lines, kits,
+    // stands) stop crawling at almost no bandwidth cost on the A12 tile-based GPU.
+    private let msaaSampleCount: Int
     private var offscreenColorTex: MTLTexture?
+    private var offscreenMSAAColorTex: MTLTexture?
     private var offscreenDepthTex: MTLTexture?
     private var allocatedOffscreenWidth: Int = 0
     private var allocatedOffscreenHeight: Int = 0
@@ -151,8 +156,10 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
         staticVD.attributes[3].format = .float2; staticVD.attributes[3].offset = MemoryLayout<StaticWorldVertex>.offset(of: \.uv)!;       staticVD.attributes[3].bufferIndex = 0
         staticVD.layouts[0].stride = MemoryLayout<StaticWorldVertex>.stride
 
+        let sampleCount = dev.supportsTextureSampleCount(4) ? 4 : 1
         func makeOffscreenPipe(vFunc: String, fFunc: String, vd: MTLVertexDescriptor?, alphaBlend: Bool = false) -> MTLRenderPipelineState? {
             let desc = MTLRenderPipelineDescriptor()
+            desc.rasterSampleCount = sampleCount
             desc.vertexFunction = library.makeFunction(name: vFunc)
             desc.fragmentFunction = library.makeFunction(name: fFunc)
             desc.vertexDescriptor = vd
@@ -182,6 +189,7 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
             return nil
         }
 
+        self.msaaSampleCount = sampleCount
         self.athletePipeline = pAth
         self.pitchPipeline = pTurf
         self.staticLitPipeline = pStat
@@ -244,10 +252,28 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
         let dDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
         dDesc.usage = .renderTarget
         dDesc.storageMode = .memoryless // Zero DRAM bandwidth cost on Apple A12 TBDR GPU!
+        if msaaSampleCount > 1 {
+            dDesc.textureType = .type2DMultisample
+            dDesc.sampleCount = msaaSampleCount
+        }
         offscreenDepthTex = device.makeTexture(descriptor: dDesc) ?? {
             dDesc.storageMode = .private
             return device.makeTexture(descriptor: dDesc)
         }()
+
+        if msaaSampleCount > 1 {
+            let mDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            mDesc.textureType = .type2DMultisample
+            mDesc.sampleCount = msaaSampleCount
+            mDesc.usage = .renderTarget
+            mDesc.storageMode = .memoryless
+            offscreenMSAAColorTex = device.makeTexture(descriptor: mDesc) ?? {
+                mDesc.storageMode = .private
+                return device.makeTexture(descriptor: mDesc)
+            }()
+        } else {
+            offscreenMSAAColorTex = nil
+        }
     }
 
     public func draw(in view: MTKView) {
@@ -295,9 +321,15 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
 
         // --- PASS 1: 3D Stadium, Pitch, Instanced Crowd, Skinned Athletes, Ball & Deformed Nets at Dynamic Internal Resolution ---
         let pass1 = MTLRenderPassDescriptor()
-        pass1.colorAttachments[0].texture = colorTex
+        if msaaSampleCount > 1, let msaaTex = offscreenMSAAColorTex {
+            pass1.colorAttachments[0].texture = msaaTex
+            pass1.colorAttachments[0].resolveTexture = colorTex
+            pass1.colorAttachments[0].storeAction = .multisampleResolve
+        } else {
+            pass1.colorAttachments[0].texture = colorTex
+            pass1.colorAttachments[0].storeAction = .store
+        }
         pass1.colorAttachments[0].loadAction = .clear
-        pass1.colorAttachments[0].storeAction = .store
         pass1.colorAttachments[0].clearColor = clearSkyColor(for: activeEngine?.weather ?? settings.weather)
         pass1.depthAttachment.texture = depthTex
         pass1.depthAttachment.loadAction = .clear
@@ -546,8 +578,22 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
             socksColor: VeloraSkinningPalette.simdColor(kit.socksColor),
             bootColor: VeloraSkinningPalette.simdColor(RGBColor(hex: definition.bootColorHex)),
             hairColor: VeloraSkinningPalette.simdColor(RGBColor(hex: definition.hairColorHex)),
-            kitMeta: SIMD4<UInt32>(patIndex, UInt32(definition.shirtNumber), isCursor ? 1 : 0, lodTier)
+            kitMeta: SIMD4<UInt32>(patIndex, UInt32(definition.shirtNumber), isCursor ? 1 : 0, lodTier),
+            faceMeta: Self.faceMeta(for: definition)
         )
+    }
+
+    /// Per-player look for the procedural head shader: hairstyle from the roster, plus a stable beard choice and
+    /// seed hashed from the player id (FNV-1a), so the same player always looks the same.
+    private static func faceMeta(for definition: PlayerDefinition) -> SIMD4<UInt32> {
+        let style = UInt32(HairStyleType.allCases.firstIndex(of: definition.hairStyle) ?? 0)
+        var hash: UInt32 = 2_166_136_261
+        for byte in definition.id.utf8 {
+            hash = (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        let beardRoll = hash % 10
+        let facialHair: UInt32 = beardRoll < 5 ? 0 : (beardRoll < 8 ? 1 : 2)
+        return SIMD4<UInt32>(style, facialHair, (hash >> 8) & 0xFF, 0)
     }
 
     private func encodeMatchBall(encoder: MTLRenderCommandEncoder, frameUni: inout FrameUniformsGPU) {
