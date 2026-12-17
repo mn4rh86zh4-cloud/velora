@@ -246,8 +246,10 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         engineOff.athletes[11].position = Vec3(51.5, 0, 0)
         engineOff.athletes[13].position = Vec3(30.0, -9.0, 0)
 
-        // Home passer (#8, index 7) at +20m; Home striker (#9, index 9) offside at +36m!
-        engineOff.athletes[7].position = Vec3(20.0, 0, 0)
+        // Home passer (#8, index 7) behind the ball; Home striker (#9, index 9) offside at +36m!
+        // Passer starts 1.9 m behind the released ball, outside the 0.86 m dribble-touch radius, as after a real
+        // kick follow-through (otherwise he would immediately "dribble" his own 16 m/s pass back to ~3 m/s).
+        engineOff.athletes[7].position = Vec3(18.5, 0, 0)
         engineOff.athletes[9].position = Vec3(36.0, 0, 0)
         engineOff.ball.reset(at: Vec3(20.4, 0, BallState.radius), velocity: Vec3(16.0, 0, 0.2))
         engineOff.ball.lastTouchAthleteIndex = 7
@@ -289,7 +291,7 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         }
         enginePassive.athletes[11].position = Vec3(51.5, 0, 0)
         enginePassive.athletes[13].position = Vec3(32.0, 4.0, 0) // Second-last opponent at +32m
-        enginePassive.athletes[7].position = Vec3(20.0, -2.0, 0) // Passer at +20m
+        enginePassive.athletes[7].position = Vec3(18.6, -2.0, 0) // Passer 1.9 m behind the released ball (outside dribble radius)
         enginePassive.athletes[8].position = Vec3(38.0, 28.0, 0) // Passive offside LW way out on far touchline!
         enginePassive.athletes[9].position = Vec3(30.5, -2.0, 0) // Onside striker at +30.5m (< +32m at release!)
 
