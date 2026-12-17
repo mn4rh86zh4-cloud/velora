@@ -49,6 +49,8 @@ public final class VeloraCameraController {
     public var isPlayingInstantReplay: Bool = false
     public var replayPlaybackCursor: Int = 0
     private var celebrationTimer: Float = 0
+    /// The replay starts when this much of the celebration is left
+    private var replayPhaseSeconds: Float = 2.4
 
     public init() {
         replayFrames.reserveCapacity(320)
@@ -80,8 +82,11 @@ public final class VeloraCameraController {
         }
     }
 
-    public func triggerGoalCelebrationAndReplay() {
-        celebrationTimer = 4.2
+    /// Close-up on the scorer, then an instant replay. The durations are only changed by the CI camera probe, which
+    /// holds each shot long enough for the simulator's slow screenshot tool to catch it.
+    public func triggerGoalCelebrationAndReplay(closeupSeconds: Float = 1.8, replaySeconds: Float = 2.4) {
+        replayPhaseSeconds = replaySeconds
+        celebrationTimer = closeupSeconds + replaySeconds
         mode = .stoppageOrCelebrationCloseup
     }
 
@@ -106,7 +111,7 @@ public final class VeloraCameraController {
         // Step celebration -> instant replay transition
         if celebrationTimer > 0 {
             celebrationTimer -= dt
-            if celebrationTimer <= 2.4 && !isPlayingInstantReplay && replayFrames.count > 60 {
+            if celebrationTimer <= replayPhaseSeconds && !isPlayingInstantReplay && replayFrames.count > 60 {
                 isPlayingInstantReplay = true
                 replayPlaybackCursor = max(0, replayFrames.count - 150)
                 mode = .instantReplayCinematic
