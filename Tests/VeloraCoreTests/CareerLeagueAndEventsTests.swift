@@ -293,9 +293,10 @@ final class CareerLeagueAndEventsTests: XCTestCase {
             XCTAssertEqual(squad.filter(\.isStarter).count, 11, "\(id) keeps 11 starters after season rollover")
             XCTAssertEqual(squad.first?.primaryPosition, .goalkeeper, "\(id) keeps GK in slot 0 after season rollover")
             for p in squad {
-                XCTAssertTrue((40...95).contains(p.attributes.pace))
+                XCTAssertTrue((45...95).contains(p.attributes.pace))
                 XCTAssertTrue((40...95).contains(p.attributes.passing))
-                XCTAssertTrue((40...95).contains(p.attributes.shooting))
+                XCTAssertTrue((30...95).contains(p.attributes.shooting))
+                XCTAssertTrue((25...95).contains(p.attributes.defending))
             }
         }
     }

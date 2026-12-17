@@ -691,16 +691,16 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
                     delta = rng.nextInt(upperBound: 2) - 1 // -1 or 0
                 }
                 if delta != 0 {
-                    func bump(_ v: Int) -> Int { max(40, min(95, v + delta)) }
+                    func bump(_ v: Int, floor: Int = 35) -> Int { max(floor, min(95, v + delta)) }
                     var attr = squad[i].attributes
-                    attr.pace = bump(attr.pace)
-                    attr.acceleration = bump(attr.acceleration)
-                    attr.dribbling = bump(attr.dribbling)
-                    attr.passing = bump(attr.passing)
-                    attr.shooting = bump(attr.shooting)
-                    attr.defending = bump(attr.defending)
-                    attr.physical = bump(attr.physical)
-                    attr.composure = bump(attr.composure)
+                    attr.pace = bump(attr.pace, floor: 50)
+                    attr.acceleration = bump(attr.acceleration, floor: 50)
+                    attr.dribbling = bump(attr.dribbling, floor: 40)
+                    attr.passing = bump(attr.passing, floor: 45)
+                    attr.shooting = bump(attr.shooting, floor: 35)
+                    attr.defending = bump(attr.defending, floor: 30)
+                    attr.physical = bump(attr.physical, floor: 45)
+                    attr.composure = bump(attr.composure, floor: 50)
                     if pos == .goalkeeper {
                         attr.goalkeeping = max(40, min(92, attr.goalkeeping + delta))
                     }
