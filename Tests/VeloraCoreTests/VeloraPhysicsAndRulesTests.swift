@@ -232,17 +232,19 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         let engineOff = MatchEngine(mode: .fullMatch11v11, homeClub: clubs[0], awayClub: clubs[1], skillMoves: skills, humanControlledTeams: [0])
         engineOff.phase = .openPlay
         engineOff.pendingRestart = nil
-        // Park all home/away players safely around midfield, then place second-last away defender at x = +30m and offside home striker at x = +36m
+        // Park home players in their own half and away outfielders BEHIND the ball (x = +12m) so nobody stands in the
+        // y = 0 passing lane; then place the second-last away defender at x = +30m (well wide of the lane) and the
+        // offside home striker at x = +36m.
         for i in engineOff.athletes.indices {
             if engineOff.athletes[i].teamIndex == 0 {
                 engineOff.athletes[i].position = Vec3(-10.0, Float(i) * 2.0 - 10.0, 0)
             } else {
-                engineOff.athletes[i].position = Vec3(22.0, Float(i - 11) * 2.0 - 10.0, 0)
+                engineOff.athletes[i].position = Vec3(12.0, Float(i - 11) * 2.5 - 12.5, 0)
             }
         }
-        // Away GK at +51.5m, second-last Away CB at +30.0m
+        // Away GK at +51.5m, second-last Away CB at +30.0m (9 m wide of the pass so it cannot intercept)
         engineOff.athletes[11].position = Vec3(51.5, 0, 0)
-        engineOff.athletes[13].position = Vec3(30.0, -3.0, 0)
+        engineOff.athletes[13].position = Vec3(30.0, -9.0, 0)
 
         // Home passer (#8, index 7) at +20m; Home striker (#9, index 9) offside at +36m!
         engineOff.athletes[7].position = Vec3(20.0, 0, 0)
@@ -268,7 +270,8 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         enginePassive.phase = .openPlay
         enginePassive.pendingRestart = nil
         for i in enginePassive.athletes.indices {
-            enginePassive.athletes[i].position = Vec3(enginePassive.athletes[i].teamIndex == 0 ? -15.0 : 25.0, Float(i % 11) * 2.0 - 10.0, 0)
+            // Away outfielders parked behind the ball (x = +12m) so the y = -2 passing lane stays clear
+            enginePassive.athletes[i].position = Vec3(enginePassive.athletes[i].teamIndex == 0 ? -15.0 : 12.0, Float(i % 11) * 2.5 - 12.5, 0)
         }
         enginePassive.athletes[11].position = Vec3(51.5, 0, 0)
         enginePassive.athletes[13].position = Vec3(32.0, 4.0, 0) // Second-last opponent at +32m

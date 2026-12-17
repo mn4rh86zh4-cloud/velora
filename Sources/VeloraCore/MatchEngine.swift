@@ -83,6 +83,8 @@ public struct OffsideReleaseRecord: Sendable, Codable, Equatable {
     public var releaseTick: Int
     public var flaggedAthleteIndices: Set<Int>
     public var flaggedPositions: [Int: Vec2]
+    /// Athlete who played the ball at release (their own follow-through touch never starts a new phase).
+    public var passerAthleteIndex: Int? = nil
 }
 
 public struct PenaltyShootoutState: Sendable, Codable, Equatable {
@@ -1206,7 +1208,8 @@ public final class MatchEngine: @unchecked Sendable {
                 passingTeamIndex: teamIdx,
                 releaseTick: tick,
                 flaggedAthleteIndices: flagged,
-                flaggedPositions: positions
+                flaggedPositions: positions,
+                passerAthleteIndex: strikerIndex
             )
         } else {
             offsideRecord = nil
@@ -1224,6 +1227,16 @@ public final class MatchEngine: @unchecked Sendable {
                 offsideRecord = nil
                 return false
             }
+        }
+
+        // Law 11: a new phase starts when an onside teammate (not the passer, not a flagged player) plays the ball.
+        if let toucher = ball.lastTouchAthleteIndex,
+           ball.lastTouchTeamIndex == record.passingTeamIndex,
+           ball.lastTouchTick > record.releaseTick,
+           toucher != record.passerAthleteIndex,
+           !record.flaggedAthleteIndices.contains(toucher) {
+            offsideRecord = nil
+            return false
         }
 
         // Involvement Check: Flagged attacker touches ball OR challenges opponent within 1.30 m of ball!
