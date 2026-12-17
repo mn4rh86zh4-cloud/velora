@@ -164,20 +164,38 @@ public enum VeloraSkinningPalette {
             hipLP   = pelvisP + left * (0.056 * heightMeters)
             hipRP   = pelvisP - left * (0.056 * heightMeters)
             // Left knee resting cleanly on turf, right foot planted flat in front for lace tightening
-            kneeLP  = base - fwd * 0.06 + left * 0.10 + SIMD3<Float>(0, 0, 0.065)
-            ankleLP = kneeLP - fwd * 0.36 + SIMD3<Float>(0, 0, 0.04)
-            toeLP   = ankleLP - fwd * 0.13 + SIMD3<Float>(0, 0, 0.01)
-            kneeRP  = pelvisP + fwd * 0.30 - left * 0.09 + SIMD3<Float>(0, 0, 0.03)
-            ankleRP = base + fwd * 0.34 - left * 0.09 + SIMD3<Float>(0, 0, 0.055)
+            kneeLP  = base - fwd * 0.06
+            kneeLP  += left * 0.10 + SIMD3<Float>(0, 0, 0.065)
+            ankleLP = kneeLP - fwd * 0.36
+            ankleLP.z += 0.04
+            toeLP   = ankleLP - fwd * 0.13
+            toeLP.z += 0.01
+            kneeRP  = pelvisP + fwd * 0.30
+            kneeRP  -= left * 0.09
+            kneeRP.z += 0.03
+            ankleRP = base + fwd * 0.34
+            ankleRP -= left * 0.09
+            ankleRP.z += 0.055
             toeRP   = ankleRP + fwd * 0.21
             shLP    = chestP + left * (0.112 * heightMeters * shoulderScale)
             shRP    = chestP - left * (0.112 * heightMeters * shoulderScale)
-            let lacePull = sin(t * 3.2) * 0.024
-            let laceKnot = ankleRP + fwd * 0.09 + SIMD3<Float>(0, 0, 0.075)
-            handLP  = laceKnot + left * (0.042 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.4)
-            handRP  = laceKnot - left * (0.042 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.4)
-            elbowLP = (shLP + handLP) * 0.5 + left * 0.13 - fwd * 0.04 + SIMD3<Float>(0, 0, 0.05)
-            elbowRP = (shRP + handRP) * 0.5 - left * 0.13 - fwd * 0.04 + SIMD3<Float>(0, 0, 0.05)
+            let lacePull: Float = sin(t * 3.2) * 0.024
+            var laceKnot = ankleRP + fwd * 0.09
+            laceKnot.z += 0.075
+            let handLift = abs(lacePull) * 0.4
+            let handSpread = left * (0.042 + lacePull)
+            handLP  = laceKnot + handSpread
+            handLP.z += handLift
+            handRP  = laceKnot - handSpread
+            handRP.z += handLift
+            let midL = (shLP + handLP) * 0.5
+            elbowLP = midL + left * 0.13
+            elbowLP -= fwd * 0.04
+            elbowLP.z += 0.05
+            let midR = (shRP + handRP) * 0.5
+            elbowRP = midR - left * 0.13
+            elbowRP -= fwd * 0.04
+            elbowRP.z += 0.05
         }
 
         // Classical 7.5-head athletic proportions derived cleanly from pelvis -> chest axis (keeps VeloraCore physics untouched)
@@ -201,7 +219,8 @@ public enum VeloraSkinningPalette {
             // Slight natural downward gaze toward the laces
             headUp = simd_normalize(torsoUp + fwd * 0.48)
             headForward = simd_normalize(fwd - torsoUp * 0.48)
-            headChin = collarTop + torsoUp * (0.042 * heightMeters) + fwd * (0.03 * heightMeters)
+            let chinBase = collarTop + torsoUp * (0.042 * heightMeters)
+            headChin = chinBase + fwd * (0.03 * heightMeters)
             headTop = headChin + headUp * headHeight
         } else {
             headUp = simd_normalize(SIMD3<Float>(torsoUp.x * 0.35, torsoUp.y * 0.35, 1.0))
@@ -212,8 +231,10 @@ public enum VeloraSkinningPalette {
         let neckTop = headChin + headUp * (0.034 * heightMeters)
 
         // Anchor shoulder caps snugly inside the upper deltoid shelf so sleeves meet the torso with no gap
-        let shoulderAnchorL = chestP + torsoUp * (0.032 * heightMeters) + leftAxis * (0.102 * heightMeters * shoulderScale)
-        let shoulderAnchorR = chestP + torsoUp * (0.032 * heightMeters) - leftAxis * (0.102 * heightMeters * shoulderScale)
+        let shoulderHeightOffset = chestP + torsoUp * (0.032 * heightMeters)
+        let shoulderSideOffset = leftAxis * (0.102 * heightMeters * shoulderScale)
+        let shoulderAnchorL = shoulderHeightOffset + shoulderSideOffset
+        let shoulderAnchorR = shoulderHeightOffset - shoulderSideOffset
 
         let armBaseL = isKneelingVignette ? shLP : shoulderAnchorL
         let armBaseR = isKneelingVignette ? shRP : shoulderAnchorR
@@ -581,7 +602,8 @@ public enum VeloraAthleteMeshBuilder {
                 let headV = MathUtil.lerp(hairlineV, 1.0, t: vCap)
                 let basePt = sculptedHeadPoint(u: u, v: headV)
                 // Tuck rim slightly inside skull at vCap == 0 so hairline never floats, then lift cleanly above scalp!
-                let outDir = simd_normalize(SIMD3<Float>(basePt.x + 0.06, basePt.y, basePt.z - 0.52) + SIMD3<Float>(0, 0, 1e-5))
+                let outRaw = SIMD3<Float>(basePt.x + 0.06, basePt.y, basePt.z - 0.52 + 1e-5)
+                let outDir = simd_normalize(outRaw)
                 let rimTaper = MathUtil.clamp(vCap / 0.18, 0, 1)
                 let thickness = MathUtil.lerp(-0.025, 0.065, t: rimTaper)
                 return basePt + outDir * thickness
