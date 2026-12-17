@@ -383,7 +383,7 @@ public enum VeloraAthleteMeshBuilder {
                 materialAtZ: { _ in 5 }, // MAT_BOOTS
                 profileRadiusAtZ: { z, theta in
                     let archTaper = 1.02 - 0.22 * z
-                    let soleFlatten = theta > .pi ? 0.82 : 1.05
+                    let soleFlatten: Float = theta > .pi ? 0.82 : 1.05
                     return archTaper * soleFlatten
                 }
             )

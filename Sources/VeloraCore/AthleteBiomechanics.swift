@@ -107,10 +107,6 @@ public struct AthletePose: Sendable, Codable, Equatable {
 
         let hipL = pelvis + left * hipHalf
         let hipR = pelvis - left * hipHalf
-        leftStanceActive = leftStanceLocal
-        leftPlantedWorldPos = leftAnchorLocal
-        rightStanceActive = rightStanceLocal
-        rightPlantedWorldPos = rightAnchorLocal
 
         let legL = LegIKSolver.solveLeg(
             hip: hipL,
