@@ -247,6 +247,26 @@ public struct TeamAIController: Sendable, Codable, Equatable {
             let restDefenseCount = min(myOutfielders.count >= 6 ? 3 : 1, backCandidates.count)
             let restDefenseIDs = Set(backCandidates.prefix(restDefenseCount).map(\.index))
 
+            // Exactly ONE triangle supporter per side of the ball (nearest eligible midfielder/defender, with a
+            // 3 m bonus for last tick's supporter) so several teammates never share the same support point.
+            let previousRoles = roleMemory
+            let supportEligible = myOutfielders.filter { p in
+                let role = anchors[min(max(1, p.slotIndex), anchors.count - 1)].slotRole
+                return p.index != observed.carrierAthleteIndex
+                    && !restDefenseIDs.contains(p.index)
+                    && role != .striker && role != .winger && role != .fullBack
+                    && p.position.distance(to: ballXY) < 24.0
+            }
+            func supportScore(_ p: ObservedAthleteSnapshot, _ sameRole: AthleteTacticalRole) -> Float {
+                p.position.distance(to: ballXY) - ((previousRoles[p.index]?.role == sameRole) ? 3.0 : 0.0)
+            }
+            let leftSupportID = supportEligible
+                .filter { $0.position.y >= ballXY.y }
+                .min { supportScore($0, .triangleSupportLeft) < supportScore($1, .triangleSupportLeft) }?.index
+            let rightSupportID = supportEligible
+                .filter { $0.position.y < ballXY.y }
+                .min { supportScore($0, .triangleSupportRight) < supportScore($1, .triangleSupportRight) }?.index
+
             for p in myOutfielders {
                 if p.index == observed.carrierAthleteIndex {
                     roleMemory[p.index] = RoleAssignmentEntry(role: .ballCarrier, assignedAtTick: tick, targetPosition: p.position)
@@ -270,11 +290,13 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                     // Shift slightly toward ball side to prevent counterattack channels
                     targetY = MathUtil.lerp(targetY, ballXY.y, t: 0.25)
                 } else {
-                    let distToBall = p.position.distance(to: ballXY)
                     let prevRole = roleMemory[p.index]?.role
+                    let wasTriangleSupport = (prevRole == .triangleSupportLeft || prevRole == .triangleSupportRight)
 
-                    // Hysteresis preservation if within hold window
-                    if let prev = roleMemory[p.index], (tick - prev.assignedAtTick) < hysteresisTicks, prev.role != .ballCarrier && prev.role != .primaryPresser {
+                    // Hysteresis preservation if within hold window (triangle support is re-picked every update instead,
+                    // so two players can never hold the same support role at once)
+                    if let prev = roleMemory[p.index], (tick - prev.assignedAtTick) < hysteresisTicks,
+                       prev.role != .ballCarrier && prev.role != .primaryPresser && !wasTriangleSupport {
                         role = prev.role
                     } else if anchor.slotRole == .fullBack && (teamState == .progression || teamState == .finalThird) && difficulty != .academy && difficulty != .club {
                         // Pro / Elite / Master trigger wide overlaps!
@@ -283,8 +305,10 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                         }
                     } else if (anchor.slotRole == .striker || anchor.slotRole == .winger) && teamState != .buildup {
                         role = .channelRunner
-                    } else if distToBall < 24.0 {
-                        role = (p.position.y >= ballXY.y) ? .triangleSupportLeft : .triangleSupportRight
+                    } else if p.index == leftSupportID {
+                        role = .triangleSupportLeft
+                    } else if p.index == rightSupportID {
+                        role = .triangleSupportRight
                     }
 
                     switch role {
@@ -391,6 +415,50 @@ public struct TeamAIController: Sendable, Codable, Equatable {
                         assignedAtTick: tick,
                         targetPosition: Vec2(fwdMeters * attackSignX, lateralY)
                     )
+                }
+            }
+        }
+
+        spreadOffBallTargets(
+            teammateIndices: myOutfielders.map(\.index),
+            carrierIndex: observed.carrierAthleteIndex,
+            pitch: pitch
+        )
+    }
+
+    /// Pushes apart any two off-ball teammates whose role targets are closer than `minimumGap`, so players never
+    /// stack on the same spot. The ball carrier and the primary presser keep their exact targets. Deterministic:
+    /// iterates in index order and breaks exact ties along +/-Y by index.
+    private mutating func spreadOffBallTargets(teammateIndices: [Int], carrierIndex: Int?, pitch: PitchDimensions) {
+        let minimumGap: Float = 4.0
+        let movable = teammateIndices.sorted().filter { idx in
+            guard idx != carrierIndex, let entry = roleMemory[idx] else { return false }
+            return entry.role != .ballCarrier && entry.role != .primaryPresser
+        }
+        guard movable.count >= 2 else { return }
+
+        func clampToPitch(_ v: Vec2) -> Vec2 {
+            Vec2(MathUtil.clamp(v.x, -pitch.halfLength * 0.92, pitch.halfLength * 0.92),
+                 MathUtil.clamp(v.y, -pitch.halfWidth * 0.92, pitch.halfWidth * 0.92))
+        }
+
+        for _ in 0..<2 {
+            for a in 0..<(movable.count - 1) {
+                for b in (a + 1)..<movable.count {
+                    guard var first = roleMemory[movable[a]], var second = roleMemory[movable[b]] else { continue }
+                    var separation = second.targetPosition - first.targetPosition
+                    var gap = separation.length
+                    if gap >= minimumGap { continue }
+                    if gap < 0.001 {
+                        separation = Vec2(0, 1)
+                        gap = 1
+                    }
+                    let direction = separation / gap
+                    let push = (minimumGap - gap) * 0.5
+                    first.targetPosition = clampToPitch(first.targetPosition - direction * push)
+                    second.targetPosition = clampToPitch(second.targetPosition + direction * push)
+                    roleMemory[movable[a]] = first
+                    roleMemory[movable[b]] = second
                 }
             }
         }
