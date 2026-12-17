@@ -75,6 +75,8 @@ vertex SkinnedVertexOut athleteSkinnedVertex(
         float seed = float(athlete.faceMeta.z) * 0.137;
 
         float3 outDir = normalize(float3(localPos.x + 0.08, localPos.y, (localPos.z - 0.54) * 1.45) + float3(0.0, 0.0, 1e-5));
+        // Scale local Z displacement by 0.40 because head-bone Z (~0.246 m) is 2.5x head-bone XY (~0.098 m)!
+        float3 scaledOut = float3(outDir.x, outDir.y, outDir.z * 0.40);
         float rimMask = smoothstep(0.0, 0.24, vCap);
         float topMask = smoothstep(0.28, 0.72, vCap);
         float sideMask = smoothstep(0.10, 0.28, a) * (1.0 - topMask);
@@ -82,34 +84,34 @@ vertex SkinnedVertexOut athleteSkinnedVertex(
 
         float radialLift = 0.0;
         if (style == 0u) {          // buzz: crisp close-cropped skull hug
-            radialLift = -0.035 * rimMask;
+            radialLift = -0.032 * rimMask;
         } else if (style == 1u) {   // fade: close-tapered sides, sculpted athletic top crop
-            radialLift = -0.035 * sideMask + 0.145 * topMask * rimMask;
-        } else if (style == 2u) {   // curls: full rounded curly volume with organic 3D crown relief
+            radialLift = -0.032 * sideMask + 0.115 * topMask * rimMask;
+        } else if (style == 2u) {   // curls: full rounded curly crown with organic 3D relief
             float curlBump = sin(u * 6.2832 * 11.0 + vCap * 13.0 + seed) * cos(u * 6.2832 * 7.0 - vCap * 9.0);
-            radialLift = (0.19 + 0.060 * curlBump) * rimMask;
+            radialLift = (0.14 + 0.045 * curlBump) * rimMask;
         } else if (style == 3u) {   // locs: fluted dreadlocks draping down back and sides
             float locFlute = sin(u * 6.2832 * 18.0 + seed);
-            radialLift = (0.155 + 0.050 * locFlute) * rimMask;
-            localPos.z -= 0.18 * (backMask * 0.85 + sideMask * 0.40) * (1.0 - vCap);
+            radialLift = (0.12 + 0.038 * locFlute) * rimMask;
+            localPos.z -= 0.12 * (backMask * 0.85 + sideMask * 0.40) * (1.0 - vCap);
         } else if (style == 4u) {   // textured crop: fuller top + forward athletic fringe
             float fringe = (1.0 - smoothstep(0.0, 0.16, a)) * smoothstep(0.04, 0.36, vCap) * (1.0 - smoothstep(0.45, 0.75, vCap));
-            radialLift = 0.135 * topMask * rimMask - 0.030 * sideMask + 0.085 * fringe;
+            radialLift = 0.105 * topMask * rimMask - 0.025 * sideMask + 0.065 * fringe;
         } else if (style == 5u) {   // swept waves: swept-back crest over crown
             float wave = sin(vCap * 16.0 + fu * 18.0 + seed);
-            radialLift = (0.145 * (0.62 + 0.55 * topMask) + 0.028 * wave) * rimMask;
-            localPos.x -= 0.06 * topMask * rimMask;
+            radialLift = (0.115 * (0.62 + 0.50 * topMask) + 0.024 * wave) * rimMask;
+            localPos.x -= 0.05 * topMask * rimMask;
         } else if (style == 6u) {   // headband: fuller flowing hair cinched cleanly at the headband line
             float cinchD = (vCap - 0.26) / 0.075;
             float cinch = exp(-(cinchD * cinchD));
-            radialLift = (0.155 - 0.095 * cinch) * rimMask;
-        } else {                    // top knot: close sides + 3D bun rising at upper-back crown
-            float2 bunDelta = float2((0.5 - a) * 2.2, (vCap - 0.82) * 3.0);
-            float bun = exp(-dot(bunDelta, bunDelta) * 5.2);
-            radialLift = -0.035 * sideMask + 0.035 * topMask * rimMask + 0.34 * bun;
-            localPos.z += 0.12 * bun;
+            radialLift = (0.125 - 0.075 * cinch) * rimMask;
+        } else {                    // top knot: close sides + compact rounded bun at upper-back crown (no conehead spire!)
+            float2 bunDelta = float2((0.5 - a) * 3.0, (vCap - 0.62) * 4.2);
+            float bun = exp(-dot(bunDelta, bunDelta) * 5.0);
+            radialLift = -0.030 * sideMask + 0.035 * topMask * rimMask + 0.15 * bun;
+            localPos.x -= 0.08 * bun;
         }
-        localPos += outDir * radialLift;
+        localPos += scaledOut * radialLift;
     }
 
     float4 localPos4 = float4(localPos, 1.0);
