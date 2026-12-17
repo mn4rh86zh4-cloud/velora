@@ -1,0 +1,304 @@
+{
+  "strings": {
+    "app.title": {
+      "en": "VELORA",
+      "fr": "VELORA",
+      "ar": "فيلورا"
+    },
+    "app.subtitle": {
+      "en": "FOOTBALL IN MOTION",
+      "fr": "LE FOOTBALL EN MOUVEMENT",
+      "ar": "كرة القدم في أبهى حركتها"
+    },
+    "home.play": {
+      "en": "PLAY MATCH",
+      "fr": "JOUER",
+      "ar": "العب مباراة"
+    },
+    "home.cup": {
+      "en": "CUP",
+      "fr": "COUPE",
+      "ar": "الكأس"
+    },
+    "home.squad": {
+      "en": "SQUAD",
+      "fr": "ÉQUIPE",
+      "ar": "التشكيلة"
+    },
+    "home.training": {
+      "en": "TRAINING",
+      "fr": "ENTRAÎNEMENT",
+      "ar": "التدريب"
+    },
+    "home.settings": {
+      "en": "SETTINGS",
+      "fr": "RÉGLAGES",
+      "ar": "الإعدادات"
+    },
+    "mode.quick_match": {
+      "en": "Quick Match • 11v11",
+      "fr": "Match Rapide • 11c11",
+      "ar": "مباراة سريعة • 11 ضد 11"
+    },
+    "mode.slice_1v1": {
+      "en": "1v1 Diagonal Cut & Finesse",
+      "fr": "1c1 Coupe Intérieure & Enroulé",
+      "ar": "تدريب 1 ضد 1 • قطع وتسديدة مقوسة"
+    },
+    "mode.cushion_drill": {
+      "en": "Cushion Turn • 3-Pass Drill",
+      "fr": "Contrôle Orienté • Exercice 3 Passes",
+      "ar": "استلام وتوجيه مرن • تمرين 3 تمريرات"
+    },
+    "mode.skill_tutorials": {
+      "en": "Skill Move Tutorials (8 Moves)",
+      "fr": "Tutoriels Gestes Techniques (8)",
+      "ar": "دروس المهارات الفردية (8 مهارات)"
+    },
+    "mode.scrimmage_3v3": {
+      "en": "3v3 Tactical Scrimmage",
+      "fr": "Opposition Tactique 3c3",
+      "ar": "مناورة تكتيكية 3 ضد 3"
+    },
+    "mode.knockout_cup": {
+      "en": "Velora Eight-Club Cup",
+      "fr": "Coupe Velora des Huit Clubs",
+      "ar": "كأس فيلورا للأندية الثمانية"
+    },
+    "cup.quarterfinals": {
+      "en": "Quarterfinals",
+      "fr": "Quarts de finale",
+      "ar": "ربع النهائي"
+    },
+    "cup.semifinals": {
+      "en": "Semifinals",
+      "fr": "Demi-finales",
+      "ar": "نصف النهائي"
+    },
+    "cup.final": {
+      "en": "Grand Final",
+      "fr": "Grande Finale",
+      "ar": "النهائي الكبير"
+    },
+    "cup.champion": {
+      "en": "CUP CHAMPIONS",
+      "fr": "CHAMPIONS DE LA COUPE",
+      "ar": "أبطال الكأس"
+    },
+    "cup.corrupt_recovered": {
+      "en": "Corrupted cup save detected and safely reset.",
+      "fr": "Sauvegarde corrompue détectée et réinitialisée.",
+      "ar": "تم اكتشاف ملف حفظ تالف وإعادة تهيئته بأمان."
+    },
+    "tactics.formation": {
+      "en": "Formation",
+      "fr": "Formation",
+      "ar": "الخطة التكتيكية"
+    },
+    "tactics.line_height": {
+      "en": "Defensive Line",
+      "fr": "Ligne Défensive",
+      "ar": "ارتفاع خط الدفاع"
+    },
+    "tactics.pressing": {
+      "en": "Pressing Intensity",
+      "fr": "Intensité du Pressing",
+      "ar": "حدة الضغط"
+    },
+    "tactics.tempo": {
+      "en": "Build-Up Tempo",
+      "fr": "Rythme de Construction",
+      "ar": "إيقاع بناء اللعب"
+    },
+    "tactics.width": {
+      "en": "Attacking Width",
+      "fr": "Largeur Offensive",
+      "ar": "الانتشار العرضي"
+    },
+    "hud.pass": {
+      "en": "PASS",
+      "fr": "PASSE",
+      "ar": "تمرير"
+    },
+    "hud.through": {
+      "en": "THROUGH",
+      "fr": "PROFONDEUR",
+      "ar": "بينية"
+    },
+    "hud.shoot": {
+      "en": "SHOOT",
+      "fr": "TIR",
+      "ar": "تسديد"
+    },
+    "hud.sprint": {
+      "en": "SPRINT",
+      "fr": "SPRINT",
+      "ar": "سرعة"
+    },
+    "hud.skill": {
+      "en": "SKILL",
+      "fr": "GESTE",
+      "ar": "مهارة"
+    },
+    "hud.contain": {
+      "en": "CONTAIN",
+      "fr": "CONTENIR",
+      "ar": "احتواء"
+    },
+    "hud.switch": {
+      "en": "SWITCH",
+      "fr": "CHANGER",
+      "ar": "تبديل"
+    },
+    "hud.tackle": {
+      "en": "TACKLE",
+      "fr": "TACLE",
+      "ar": "افتكاك"
+    },
+    "hud.slide": {
+      "en": "SLIDE",
+      "fr": "GLISSÉ",
+      "ar": "انزلاق"
+    },
+    "hud.reset": {
+      "en": "INSTANT RESET",
+      "fr": "RÉINITIALISER",
+      "ar": "إعادة فورية"
+    },
+    "hud.debug_cam": {
+      "en": "SLOW-MO DEBUG",
+      "fr": "CAMÉRA DEBUG",
+      "ar": "كاميرا التحليل البطيء"
+    },
+    "hud.advantage": {
+      "en": "ADVANTAGE",
+      "fr": "AVANTAGE",
+      "ar": "إتاحة الفرصة"
+    },
+    "hud.goal": {
+      "en": "GOAL!",
+      "fr": "BUT !",
+      "ar": "هدف!"
+    },
+    "hud.offside": {
+      "en": "OFFSIDE",
+      "fr": "HORS-JEU",
+      "ar": "تسلل"
+    },
+    "hud.foul": {
+      "en": "FOUL",
+      "fr": "FAUTE",
+      "ar": "خطأ"
+    },
+    "hud.halftime": {
+      "en": "HALF-TIME",
+      "fr": "MI-TEMPS",
+      "ar": "نهاية الشوط الأول"
+    },
+    "hud.fulltime": {
+      "en": "FULL-TIME",
+      "fr": "FIN DU MATCH",
+      "ar": "نهاية المباراة"
+    },
+    "hud.penalties": {
+      "en": "PENALTY SHOOTOUT",
+      "fr": "TIRS AU BUT",
+      "ar": "ركلات الترجيح"
+    },
+    "drill.cushion_prompt": {
+      "en": "Release SPRINT before the ring closes and angle the stick across the ball to execute a Cushion Turn.",
+      "fr": "Relâchez SPRINT avant la fermeture du cercle et orientez le stick en travers du ballon.",
+      "ar": "حرر زر السرعة قبل اكتمال الحلقة ووجّه عصا التحكم عبر مسار الكرة لتنفيذ الاستلام الموجه."
+    },
+    "stats.title": {
+      "en": "MATCH STATISTICS",
+      "fr": "STATISTIQUES DU MATCH",
+      "ar": "إحصائيات المباراة"
+    },
+    "stats.possession": {
+      "en": "Possession",
+      "fr": "Possession",
+      "ar": "الاستحواذ"
+    },
+    "stats.shots": {
+      "en": "Shots (On Target)",
+      "fr": "Tirs (Cadrés)",
+      "ar": "التسديدات (على المرمى)"
+    },
+    "stats.pass_accuracy": {
+      "en": "Pass Completion",
+      "fr": "Passes Réussies",
+      "ar": "دقة التمرير"
+    },
+    "stats.tackles": {
+      "en": "Tackles & Interceptions",
+      "fr": "Tacles & Interceptions",
+      "ar": "الافتكاكات والاعتراضات"
+    },
+    "stats.rematch": {
+      "en": "REMATCH",
+      "fr": "REVANCHE",
+      "ar": "إعادة المباراة"
+    },
+    "stats.continue": {
+      "en": "CONTINUE",
+      "fr": "CONTINUER",
+      "ar": "متابعة"
+    },
+    "settings.language": {
+      "en": "Language",
+      "fr": "Langue",
+      "ar": "اللغة"
+    },
+    "settings.difficulty": {
+      "en": "AI Difficulty",
+      "fr": "Difficulté IA",
+      "ar": "مستوى الذكاء الاصطناعي"
+    },
+    "settings.duration": {
+      "en": "Match Length",
+      "fr": "Durée du Match",
+      "ar": "مدة المباراة"
+    },
+    "settings.left_handed": {
+      "en": "Left-Handed Controls",
+      "fr": "Commandes Gaucher",
+      "ar": "تحكم اليد اليسرى"
+    },
+    "settings.dead_zone": {
+      "en": "Stick Dead Zone",
+      "fr": "Zone Morte du Stick",
+      "ar": "النطاق الميت لعصا التحكم"
+    },
+    "settings.opacity": {
+      "en": "Control Opacity",
+      "fr": "Opacité des Commandes",
+      "ar": "شفافية أزرار التحكم"
+    },
+    "settings.high_contrast": {
+      "en": "High Contrast Mode",
+      "fr": "Contraste Élevé",
+      "ar": "وضع التباين العالي"
+    },
+    "settings.reduced_motion": {
+      "en": "Reduced Camera Motion",
+      "fr": "Mouvements Réduits",
+      "ar": "تقليل حركة الكاميرا"
+    },
+    "settings.battery_30fps": {
+      "en": "30 FPS Battery Saver",
+      "fr": "Mode Économie 30 IPS",
+      "ar": "وضع توفير البطارية 30 إطاراً"
+    },
+    "settings.sfx_volume": {
+      "en": "Pitch & Crowd Audio",
+      "fr": "Son Terrain & Stade",
+      "ar": "صوت الملعب والجماهير"
+    },
+    "settings.haptics": {
+      "en": "Impulse Haptics",
+      "fr": "Vibrations d'Impact",
+      "ar": "اهتزازات التلامس"
+    }
+  }
+}

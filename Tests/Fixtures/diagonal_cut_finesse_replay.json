@@ -1,0 +1,77 @@
+{
+  "difficulty": "Pro",
+  "frames": [
+    {
+      "humanTeamIndex": 0,
+      "input": {
+        "isContaining": false,
+        "isShielding": false,
+        "isSprinting": false,
+        "moveStick": {
+          "x": 0.45,
+          "y": -0.75
+        },
+        "triggeredActions": []
+      },
+      "tick": 0
+    },
+    {
+      "humanTeamIndex": 0,
+      "input": {
+        "isContaining": false,
+        "isShielding": false,
+        "isSprinting": true,
+        "moveStick": {
+          "x": 0.82,
+          "y": -0.58
+        },
+        "triggeredActions": []
+      },
+      "tick": 55
+    },
+    {
+      "humanTeamIndex": 0,
+      "input": {
+        "isContaining": false,
+        "isShielding": false,
+        "isSprinting": false,
+        "moveStick": {
+          "x": 0.92,
+          "y": -0.35
+        },
+        "triggeredActions": []
+      },
+      "tick": 120
+    },
+    {
+      "humanTeamIndex": 0,
+      "input": {
+        "isContaining": false,
+        "isShielding": false,
+        "isSprinting": false,
+        "moveStick": {
+          "x": 0.95,
+          "y": 0.72
+        },
+        "triggeredActions": [
+          {
+            "shoot": {
+              "charge": 0.62,
+              "chip": false,
+              "finesseCurve": 0.88
+            }
+          }
+        ]
+      },
+      "tick": 142
+    }
+  ],
+  "formatVersion": 1,
+  "homeClubID": "port_azur",
+  "awayClubID": "sirocco_vale",
+  "matchDurationMinutes": 3,
+  "modeIdentifier": "trainingSlice1v1",
+  "seed": 6216455129211826481,
+  "totalTicks": 300,
+  "weather": "floodlitClear"
+}

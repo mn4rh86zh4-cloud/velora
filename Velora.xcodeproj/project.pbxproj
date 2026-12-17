@@ -1,0 +1,458 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0000000056454C4F52410002 /* VeloraMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410001 /* VeloraMath.swift */; };
+		0000000056454C4F52410004 /* VeloraModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410003 /* VeloraModels.swift */; };
+		0000000056454C4F52410006 /* BallPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410005 /* BallPhysics.swift */; };
+		0000000056454C4F52410008 /* AthleteBiomechanics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410007 /* AthleteBiomechanics.swift */; };
+		0000000056454C4F5241000A /* InputAndReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410009 /* InputAndReplay.swift */; };
+		0000000056454C4F5241000C /* CupAndPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000B /* CupAndPersistence.swift */; };
+		0000000056454C4F5241000E /* TacticalAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000D /* TacticalAI.swift */; };
+		0000000056454C4F52410010 /* MatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241000F /* MatchEngine.swift */; };
+		0000000056454C4F52410012 /* VeloraMeshAndBadges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410011 /* VeloraMeshAndBadges.swift */; };
+		0000000056454C4F52410014 /* VeloraCameraAndTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410013 /* VeloraCameraAndTelemetry.swift */; };
+		0000000056454C4F52410016 /* VeloraMetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410015 /* VeloraMetalRenderer.swift */; };
+		0000000056454C4F52410018 /* VeloraAudioAndHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410017 /* VeloraAudioAndHaptics.swift */; };
+		0000000056454C4F5241001A /* VeloraTouchControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410019 /* VeloraTouchControlsView.swift */; };
+		0000000056454C4F5241001C /* VeloraHUDAndWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241001B /* VeloraHUDAndWidgets.swift */; };
+		0000000056454C4F5241001E /* VeloraMainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241001D /* VeloraMainViewController.swift */; };
+		0000000056454C4F52410020 /* VeloraShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241001F /* VeloraShaders.metal */; };
+		0000000056454C4F52410022 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410021 /* Assets.xcassets */; };
+		0000000056454C4F52410025 /* clubs_and_rosters.json in Resources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410024 /* clubs_and_rosters.json */; };
+		0000000056454C4F52410027 /* skill_moves.json in Resources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410026 /* skill_moves.json */; };
+		0000000056454C4F52410029 /* localization.json in Resources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410028 /* localization.json */; };
+		0000000056454C4F5241002F /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241002E /* UIKit.framework */; };
+		0000000056454C4F52410031 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410030 /* Metal.framework */; };
+		0000000056454C4F52410033 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410032 /* MetalKit.framework */; };
+		0000000056454C4F52410035 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410034 /* AVFoundation.framework */; };
+		0000000056454C4F52410037 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410036 /* CoreHaptics.framework */; };
+		0000000056454C4F52410039 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F52410038 /* Foundation.framework */; };
+		0000000056454C4F5241002B /* VeloraPhysicsAndRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0000000056454C4F52410049 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0000000056454C4F52410054 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0000000056454C4F52410047;
+			remoteInfo = Velora;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0000000056454C4F52410001 /* VeloraMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraMath.swift"; path = "Sources/VeloraCore/VeloraMath.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410003 /* VeloraModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraModels.swift"; path = "Sources/VeloraCore/VeloraModels.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410005 /* BallPhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BallPhysics.swift"; path = "Sources/VeloraCore/BallPhysics.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410007 /* AthleteBiomechanics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AthleteBiomechanics.swift"; path = "Sources/VeloraCore/AthleteBiomechanics.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410009 /* InputAndReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "InputAndReplay.swift"; path = "Sources/VeloraCore/InputAndReplay.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241000B /* CupAndPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CupAndPersistence.swift"; path = "Sources/VeloraCore/CupAndPersistence.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241000D /* TacticalAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TacticalAI.swift"; path = "Sources/VeloraCore/TacticalAI.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241000F /* MatchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MatchEngine.swift"; path = "Sources/VeloraCore/MatchEngine.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410011 /* VeloraMeshAndBadges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraMeshAndBadges.swift"; path = "Sources/VeloraApp/VeloraMeshAndBadges.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410013 /* VeloraCameraAndTelemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraCameraAndTelemetry.swift"; path = "Sources/VeloraApp/VeloraCameraAndTelemetry.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410015 /* VeloraMetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraMetalRenderer.swift"; path = "Sources/VeloraApp/VeloraMetalRenderer.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410017 /* VeloraAudioAndHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraAudioAndHaptics.swift"; path = "Sources/VeloraApp/VeloraAudioAndHaptics.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410019 /* VeloraTouchControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraTouchControlsView.swift"; path = "Sources/VeloraApp/VeloraTouchControlsView.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241001B /* VeloraHUDAndWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraHUDAndWidgets.swift"; path = "Sources/VeloraApp/VeloraHUDAndWidgets.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241001D /* VeloraMainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraMainViewController.swift"; path = "Sources/VeloraApp/VeloraMainViewController.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241001F /* VeloraShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; name = "VeloraShaders.metal"; path = "Shaders/VeloraShaders.metal"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410021 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Resources/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410023 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Resources/Info.plist"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410024 /* clubs_and_rosters.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "clubs_and_rosters.json"; path = "Resources/Data/clubs_and_rosters.json"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410026 /* skill_moves.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "skill_moves.json"; path = "Resources/Data/skill_moves.json"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F52410028 /* localization.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "localization.json"; path = "Resources/Data/localization.json"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VeloraPhysicsAndRulesTests.swift"; path = "Tests/VeloraCoreTests/VeloraPhysicsAndRulesTests.swift"; sourceTree = SOURCE_ROOT; };
+		0000000056454C4F5241002E /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "UIKit.framework"; path = "System/Library/Frameworks/UIKit.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F52410030 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "Metal.framework"; path = "System/Library/Frameworks/Metal.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F52410032 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "MetalKit.framework"; path = "System/Library/Frameworks/MetalKit.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F52410034 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AVFoundation.framework"; path = "System/Library/Frameworks/AVFoundation.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F52410036 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "CoreHaptics.framework"; path = "System/Library/Frameworks/CoreHaptics.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F52410038 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "Foundation.framework"; path = "System/Library/Frameworks/Foundation.framework"; sourceTree = SDKROOT; };
+		0000000056454C4F5241002C /* Velora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Velora.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0000000056454C4F5241002D /* VeloraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VeloraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0000000056454C4F52410043 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0000000056454C4F5241002F /* UIKit.framework in Frameworks */,
+				0000000056454C4F52410031 /* Metal.framework in Frameworks */,
+				0000000056454C4F52410033 /* MetalKit.framework in Frameworks */,
+				0000000056454C4F52410035 /* AVFoundation.framework in Frameworks */,
+				0000000056454C4F52410037 /* CoreHaptics.framework in Frameworks */,
+				0000000056454C4F52410039 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000056454C4F52410046 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0000000056454C4F5241003A /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F5241003B /* VeloraCore */,
+				0000000056454C4F5241003C /* VeloraApp */,
+				0000000056454C4F5241003D /* Shaders */,
+				0000000056454C4F5241003E /* Resources */,
+				0000000056454C4F5241003F /* VeloraTests */,
+				0000000056454C4F52410040 /* Frameworks */,
+				0000000056454C4F52410041 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0000000056454C4F5241003B /* VeloraCore */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F52410001 /* VeloraMath.swift */,
+				0000000056454C4F52410003 /* VeloraModels.swift */,
+				0000000056454C4F52410005 /* BallPhysics.swift */,
+				0000000056454C4F52410007 /* AthleteBiomechanics.swift */,
+				0000000056454C4F52410009 /* InputAndReplay.swift */,
+				0000000056454C4F5241000B /* CupAndPersistence.swift */,
+				0000000056454C4F5241000D /* TacticalAI.swift */,
+				0000000056454C4F5241000F /* MatchEngine.swift */,
+			);
+			name = "VeloraCore";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F5241003C /* VeloraApp */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F52410011 /* VeloraMeshAndBadges.swift */,
+				0000000056454C4F52410013 /* VeloraCameraAndTelemetry.swift */,
+				0000000056454C4F52410015 /* VeloraMetalRenderer.swift */,
+				0000000056454C4F52410017 /* VeloraAudioAndHaptics.swift */,
+				0000000056454C4F52410019 /* VeloraTouchControlsView.swift */,
+				0000000056454C4F5241001B /* VeloraHUDAndWidgets.swift */,
+				0000000056454C4F5241001D /* VeloraMainViewController.swift */,
+			);
+			name = "VeloraApp";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F5241003D /* Shaders */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F5241001F /* VeloraShaders.metal */,
+			);
+			name = "Shaders";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F5241003E /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F52410021 /* Assets.xcassets */,
+				0000000056454C4F52410023 /* Info.plist */,
+				0000000056454C4F52410024 /* clubs_and_rosters.json */,
+				0000000056454C4F52410026 /* skill_moves.json */,
+				0000000056454C4F52410028 /* localization.json */,
+			);
+			name = "Resources";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F5241003F /* VeloraTests */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F5241002A /* VeloraPhysicsAndRulesTests.swift */,
+			);
+			name = "VeloraTests";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F52410040 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F5241002E /* UIKit.framework */,
+				0000000056454C4F52410030 /* Metal.framework */,
+				0000000056454C4F52410032 /* MetalKit.framework */,
+				0000000056454C4F52410034 /* AVFoundation.framework */,
+				0000000056454C4F52410036 /* CoreHaptics.framework */,
+				0000000056454C4F52410038 /* Foundation.framework */,
+			);
+			name = "Frameworks";
+			sourceTree = "<group>";
+		};
+		0000000056454C4F52410041 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0000000056454C4F5241002C /* Velora.app */,
+				0000000056454C4F5241002D /* VeloraTests.xctest */,
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0000000056454C4F52410047 /* Velora */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000056454C4F52410050 /* Build configuration list for PBXNativeTarget "Velora" */;
+			buildPhases = (
+				0000000056454C4F52410042 /* Sources */, 
+				0000000056454C4F52410043 /* Frameworks */, 
+				0000000056454C4F52410044 /* Resources */, 
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Velora;
+			productName = Velora;
+			productReference = 0000000056454C4F5241002C /* Velora.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0000000056454C4F52410048 /* VeloraTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000056454C4F52410053 /* Build configuration list for PBXNativeTarget "VeloraTests" */;
+			buildPhases = (
+				0000000056454C4F52410045 /* Sources */, 
+				0000000056454C4F52410046 /* Frameworks */, 
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0000000056454C4F5241004A /* PBXTargetDependency */, 
+			);
+			name = VeloraTests;
+			productName = VeloraTests;
+			productReference = 0000000056454C4F5241002D /* VeloraTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0000000056454C4F52410054 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 0000000056454C4F5241004D /* Build configuration list for PBXProject "Velora" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				fr,
+				ar,
+			);
+			mainGroup = 0000000056454C4F5241003A;
+			productRefGroup = 0000000056454C4F52410041 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0000000056454C4F52410047 /* Velora */, 
+				0000000056454C4F52410048 /* VeloraTests */, 
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0000000056454C4F52410044 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0000000056454C4F52410022 /* Assets.xcassets in Resources */,
+				0000000056454C4F52410025 /* clubs_and_rosters.json in Resources */,
+				0000000056454C4F52410027 /* skill_moves.json in Resources */,
+				0000000056454C4F52410029 /* localization.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0000000056454C4F52410042 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0000000056454C4F52410002 /* VeloraMath.swift in Sources */,
+				0000000056454C4F52410004 /* VeloraModels.swift in Sources */,
+				0000000056454C4F52410006 /* BallPhysics.swift in Sources */,
+				0000000056454C4F52410008 /* AthleteBiomechanics.swift in Sources */,
+				0000000056454C4F5241000A /* InputAndReplay.swift in Sources */,
+				0000000056454C4F5241000C /* CupAndPersistence.swift in Sources */,
+				0000000056454C4F5241000E /* TacticalAI.swift in Sources */,
+				0000000056454C4F52410010 /* MatchEngine.swift in Sources */,
+				0000000056454C4F52410012 /* VeloraMeshAndBadges.swift in Sources */,
+				0000000056454C4F52410014 /* VeloraCameraAndTelemetry.swift in Sources */,
+				0000000056454C4F52410016 /* VeloraMetalRenderer.swift in Sources */,
+				0000000056454C4F52410018 /* VeloraAudioAndHaptics.swift in Sources */,
+				0000000056454C4F5241001A /* VeloraTouchControlsView.swift in Sources */,
+				0000000056454C4F5241001C /* VeloraHUDAndWidgets.swift in Sources */,
+				0000000056454C4F5241001E /* VeloraMainViewController.swift in Sources */,
+				0000000056454C4F52410020 /* VeloraShaders.metal in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0000000056454C4F52410045 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0000000056454C4F5241002B /* VeloraPhysicsAndRulesTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0000000056454C4F5241004A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0000000056454C4F52410047 /* Velora */;
+			targetProxy = 0000000056454C4F52410049 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0000000056454C4F5241004B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		0000000056454C4F5241004C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ONLY_ACTIVE_ARCH = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		0000000056454C4F5241004E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.velora.football;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+			};
+			name = Debug;
+		};
+		0000000056454C4F5241004F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.velora.football;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+			};
+			name = Release;
+		};
+		0000000056454C4F52410051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.velora.football.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Velora.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Velora";
+			};
+			name = Debug;
+		};
+		0000000056454C4F52410052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.velora.football.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Velora.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Velora";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0000000056454C4F5241004D /* Build configuration list for PBXProject "Velora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000056454C4F5241004B /* Debug */, 
+				0000000056454C4F5241004C /* Release */, 
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0000000056454C4F52410050 /* Build configuration list for PBXNativeTarget "Velora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000056454C4F5241004E /* Debug */, 
+				0000000056454C4F5241004F /* Release */, 
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0000000056454C4F52410053 /* Build configuration list for PBXNativeTarget "VeloraTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000056454C4F52410051 /* Debug */, 
+				0000000056454C4F52410052 /* Release */, 
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 0000000056454C4F52410054 /* Project object */;
+}

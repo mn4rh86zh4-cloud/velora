@@ -1,0 +1,135 @@
+name: Velora Unsigned iOS Build & Simulation Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_paired_ai_benchmark:
+        description: "Run quick paired 11v11 AI difficulty benchmark during CI"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-ios-release:
+    name: Test Simulation & Package Unsigned arm64 IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Velora Repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16+ (iOS 18 SDK)
+        run: |
+          if [ -d "/Applications/Xcode_16.2.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+          elif [ -d "/Applications/Xcode_16.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
+          elif [ -d "/Applications/Xcode_16.0.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Run Platform-Independent Simulation Unit Tests (VeloraCoreTests)
+        run: |
+          swift test --parallel
+
+      - name: Verify Multi-Display-Rate Input Replay Determinism (30/60/90/120 Hz)
+        run: |
+          swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_replay.json
+          if [ "${{ inputs.run_paired_ai_benchmark }}" = "true" ]; then
+            swift run -c release VeloraBench --quick
+          fi
+
+      - name: Build Unsigned Velora.app (iOS 18.0+, arm64, Release)
+        run: |
+          xcodebuild \
+            -project Velora.xcodeproj \
+            -scheme Velora \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "${RUNNER_TEMP}/VeloraDerived" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=18.0 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Inspect Built Velora.app Bundle & Verify arm64 Mach-O Slice
+        run: |
+          APP_PATH="${RUNNER_TEMP}/VeloraDerived/Build/Products/Release-iphoneos/Velora.app"
+          test -d "${APP_PATH}"
+          test -f "${APP_PATH}/Velora"
+          test -f "${APP_PATH}/default.metallib"
+          test -f "${APP_PATH}/clubs_and_rosters.json"
+          test -f "${APP_PATH}/skill_moves.json"
+          test -f "${APP_PATH}/localization.json"
+
+          ARCHS_FOUND="$(lipo -archs "${APP_PATH}/Velora")"
+          echo "Detected Mach-O architectures: ${ARCHS_FOUND}"
+          if [ "${ARCHS_FOUND}" != "arm64" ]; then
+            echo "ERROR: Expected arm64 slice, got '${ARCHS_FOUND}'"
+            exit 1
+          fi
+          file "${APP_PATH}/Velora"
+          plutil -p "${APP_PATH}/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion|UISupportedInterfaceOrientations"
+
+      - name: Package Velora-unsigned.app.zip, Velora-unsigned.ipa & SHA-256 Checksums
+        run: |
+          APP_PATH="${RUNNER_TEMP}/VeloraDerived/Build/Products/Release-iphoneos/Velora.app"
+          STAGE_DIR="${RUNNER_TEMP}/VeloraPackageStage"
+          rm -rf "${STAGE_DIR}"
+          mkdir -p "${STAGE_DIR}/Payload"
+          cp -R "${APP_PATH}" "${STAGE_DIR}/Payload/Velora.app"
+
+          # 1. Velora-unsigned.app.zip
+          (
+            cd "${STAGE_DIR}/Payload"
+            ditto -c -k --sequesterRsrc --keepParent "Velora.app" "${GITHUB_WORKSPACE}/Velora-unsigned.app.zip"
+          )
+
+          # 2. Velora-unsigned.ipa (Payload/Velora.app)
+          (
+            cd "${STAGE_DIR}"
+            ditto -c -k --sequesterRsrc --keepParent "Payload" "${GITHUB_WORKSPACE}/Velora-unsigned.ipa"
+          )
+
+          # 3. Inspect IPA structure & compute SHA-256 checksums
+          unzip -l "${GITHUB_WORKSPACE}/Velora-unsigned.ipa" | grep "Payload/Velora.app/Velora"
+          shasum -a 256 Velora-unsigned.app.zip Velora-unsigned.ipa | tee SHA256SUMS.txt
+
+          {
+            echo "## Velora Unsigned iOS Build Summary"
+            echo "- **Target**: iPhone XS Max (A12 Bionic), iOS 18.0+, \`arm64\`, Landscape"
+            echo "- **Signing**: Unsigned (\`CODE_SIGNING_ALLOWED=NO\`). Requires user signing & provisioning before device installation."
+            echo "### SHA-256 Checksums"
+            echo "\`\`\`"
+            cat SHA256SUMS.txt
+            echo "\`\`\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload Unsigned App, IPA & Checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velora-unsigned-ios-artifacts
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            Velora-unsigned.app.zip
+            Velora-unsigned.ipa
+            SHA256SUMS.txt

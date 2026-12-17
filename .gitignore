@@ -1,0 +1,19 @@
+# Unrelated coursework and secrets: never commit
+postgres-credentials.txt
+*.pdf
+tp1/
+tp_doc/
+guide/
+vscode/
+build_pdf*.py
+next*.sh
+commandes-postgresql.md
+
+# Build output
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Velora-source.zip
+*.ipa
+*.app.zip
