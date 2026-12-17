@@ -208,9 +208,9 @@ public enum VeloraSkinningPalette {
         let pelvisBottom = pelvisP - torsoUp * (0.055 * heightMeters)
         let waistP       = pelvisP + torsoUp * (0.085 * heightMeters)
         let collarTop    = chestP + torsoUp * (0.092 * heightMeters)
-        let neckBase     = collarTop - torsoUp * (0.032 * heightMeters)
+        let neckBase     = collarTop - torsoUp * (0.030 * heightMeters)
 
-        // Head height ~1/7.3 of stature (~0.246 m for 1.80 m player); chin sits ~3.5 cm above jersey crew collar!
+        // Head height ~1/7.3 of stature (~0.246 m for 1.80 m player); chin overhangs ~2.5 cm above jersey crew collar!
         let headHeight = heightMeters / 7.3
         let headUp: SIMD3<Float>
         let headForward: SIMD3<Float>
@@ -219,16 +219,19 @@ public enum VeloraSkinningPalette {
         if isKneelingVignette {
             headUp = simd_normalize(torsoUp + fwd * 0.42)
             headForward = simd_normalize(fwd - torsoUp * 0.42)
-            let chinBase = collarTop + torsoUp * (0.020 * heightMeters)
-            headChin = chinBase + fwd * (0.012 * heightMeters)
+            let chinBase = collarTop + torsoUp * (0.012 * heightMeters)
+            headChin = chinBase + fwd * (0.008 * heightMeters)
             headTop = headChin + headUp * headHeight
         } else {
             headUp = simd_normalize(SIMD3<Float>(torsoUp.x * 0.35, torsoUp.y * 0.35, 1.0))
             headForward = fwd
-            headChin = collarTop + torsoUp * (0.020 * heightMeters)
+            headChin = collarTop + torsoUp * (0.014 * heightMeters)
             headTop = headChin + headUp * headHeight
         }
-        let neckTop = headChin + headUp * (0.055 * heightMeters)
+        // Anatomically, the neck attaches to the rear-center of the skull base behind the jawline, creating clean chin overhang
+        let neckTopBase = headChin + headUp * (0.042 * heightMeters)
+        let neckTop = neckTopBase - headForward * (0.022 * heightMeters)
+        let neckStart = neckBase - headForward * (0.010 * heightMeters)
 
         // Anchor shoulder caps snugly inside the upper torso slope so sleeves flow cleanly off the shoulders (no shoulder pads!)
         let shoulderHeightOffset = chestP + torsoUp * (0.018 * heightMeters)
@@ -242,8 +245,8 @@ public enum VeloraSkinningPalette {
         mats[Int(AthleteBoneIndex.pelvis.rawValue)]     = segmentMatrix(from: pelvisBottom, to: waistP + torsoUp * (0.03 * heightMeters), forwardRef: fwd, radiusXY: SIMD2<Float>(0.112 * shoulderScale, 0.156 * shoulderScale))
         mats[Int(AthleteBoneIndex.spineLower.rawValue)] = segmentMatrix(from: waistP, to: chestP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.110 * shoulderScale, 0.158 * shoulderScale))
         mats[Int(AthleteBoneIndex.chest.rawValue)]      = segmentMatrix(from: waistP - torsoUp * (0.02 * heightMeters), to: collarTop, forwardRef: fwd, radiusXY: SIMD2<Float>(0.118 * shoulderScale, 0.186 * shoulderScale))
-        mats[Int(AthleteBoneIndex.neck.rawValue)]       = segmentMatrix(from: neckBase, to: neckTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.041 * heightMeters * widthScale, 0.039 * heightMeters * widthScale))
-        mats[Int(AthleteBoneIndex.head.rawValue)]       = segmentMatrix(from: headChin, to: headTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.058 * heightMeters, 0.049 * heightMeters))
+        mats[Int(AthleteBoneIndex.neck.rawValue)]       = segmentMatrix(from: neckStart, to: neckTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.033 * heightMeters * widthScale, 0.033 * heightMeters * widthScale))
+        mats[Int(AthleteBoneIndex.head.rawValue)]       = segmentMatrix(from: headChin, to: headTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.059 * heightMeters, 0.050 * heightMeters))
         mats[Int(AthleteBoneIndex.hairCrown.rawValue)]  = mats[Int(AthleteBoneIndex.head.rawValue)]
 
         mats[Int(AthleteBoneIndex.upperArmL.rawValue)]  = segmentMatrix(from: armBaseL, to: elbowLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.051 * widthScale, 0.048 * widthScale))
@@ -523,13 +526,13 @@ public enum VeloraAthleteMeshBuilder {
             let chinForwardShift: Float = 0.18 * (1.0 - smoothCranium) * sin(MathUtil.clamp(v / 0.44, 0, 1) * .pi)
             let centerX = occiputShift + chinForwardShift
 
-            // Width (Y) and depth (X) envelope: fuller rounded skull top, sculpted tapered jaw below
+            // Width (Y) and depth (X) envelope: fuller rounded skull top, strong athletic mandible/jawline below
             let topRoundBoost: Float = 1.0 + 0.12 * sin(MathUtil.clamp((v - 0.48) / 0.52, 0, 1) * .pi)
-            let jawTaperY: Float = MathUtil.lerp(0.68, 1.02, t: smoothCranium)
-            let jawAngleShelf: Float = (v > 0.14 && v < 0.36) ? (0.07 * sin(((v - 0.14) / 0.22) * .pi) * absSinT) : 0.0
-            let frontFaceFlatten: Float = (cosT > 0 && v > 0.15 && v < 0.72) ? (1.0 - 0.06 * cosT * cosT) : 1.0
+            let jawTaperY: Float = MathUtil.lerp(0.78, 1.02, t: smoothCranium)
+            let jawAngleShelf: Float = (v > 0.12 && v < 0.38) ? (0.10 * sin(((v - 0.12) / 0.26) * .pi) * absSinT) : 0.0
+            let frontFaceFlatten: Float = (cosT > 0 && v > 0.15 && v < 0.72) ? (1.0 - 0.05 * cosT * cosT) : 1.0
 
-            var rx = sinPhi * topRoundBoost * frontFaceFlatten * MathUtil.lerp(0.84, 1.02, t: smoothCranium)
+            var rx = sinPhi * topRoundBoost * frontFaceFlatten * MathUtil.lerp(0.92, 1.02, t: smoothCranium)
             var ry = sinPhi * topRoundBoost * jawTaperY + jawAngleShelf
 
             if includeDetail {
