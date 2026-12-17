@@ -1,135 +1,206 @@
-name: Velora Unsigned iOS Build & Simulation Gate
+name: Velora Unsigned iOS IPA
+
+# Runs on every push to main/master, on pull requests, on version tags (v*),
+# and manually from the Actions tab ("Run workflow").
+#
+# Two independent jobs:
+#   1. core-tests  -> swift test + replay determinism + quick AI benchmark (macOS, SwiftPM)
+#   2. ios-ipa     -> unsigned arm64 Velora.app -> Velora-unsigned.ipa (+ .app.zip + SHA256SUMS.txt)
+# The IPA job does NOT wait for the tests, so you always get an IPA if the app compiles.
 
 on:
   workflow_dispatch:
     inputs:
-      run_paired_ai_benchmark:
-        description: "Run quick paired 11v11 AI difficulty benchmark during CI"
+      run_ai_benchmark:
+        description: "Run the quick paired 11v11 AI benchmark"
         required: false
         default: "true"
         type: choice
-        options:
-          - "true"
-          - "false"
+        options: ["true", "false"]
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
+    tags: ["v*"]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: velora-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: Velora
+  SCHEME: Velora
+  PROJECT: Velora.xcodeproj
+  DEPLOYMENT_TARGET: "18.0"
+
 jobs:
-  unsigned-ios-release:
-    name: Test Simulation & Package Unsigned arm64 IPA
+  # ---------------------------------------------------------------------------
+  core-tests:
+    name: Core simulation tests & benchmark
     runs-on: macos-15
     timeout-minutes: 30
-
     steps:
-      - name: Checkout Velora Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode 16+ (iOS 18 SDK)
+      - name: Select newest Xcode 16
         run: |
-          if [ -d "/Applications/Xcode_16.2.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.0.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
-          fi
+          XC="$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: Build core (SwiftPM)
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tee spm-build.log
+
+      - name: Unit tests (VeloraCoreTests)
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee spm-test.log
+
+      - name: Replay determinism check
+        run: |
+          set -o pipefail
+          swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_replay.json 2>&1 | tee bench-replay.log
+
+      - name: Quick AI benchmark
+        if: github.event_name != 'workflow_dispatch' || inputs.run_ai_benchmark == 'true'
+        run: |
+          set -o pipefail
+          swift run -c release VeloraBench --quick 2>&1 | tee bench-quick.log
+
+      - name: Summarize errors
+        if: failure()
+        run: |
+          {
+            echo "## Core tests failed"
+            echo '```'
+            cat spm-*.log bench-*.log 2>/dev/null | grep -E "error:|failed|XCTAssert|Fatal" | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-test-logs
+          path: |
+            spm-*.log
+            bench-*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  ios-ipa:
+    name: Build unsigned IPA (arm64)
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: write   # only used to attach the IPA to a GitHub Release on v* tags
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode 16 (iOS 18 SDK)
+        run: |
+          XC="$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Run Platform-Independent Simulation Unit Tests (VeloraCoreTests)
+      - name: Build Velora.app (Release, unsigned)
         run: |
-          swift test --parallel
-
-      - name: Verify Multi-Display-Rate Input Replay Determinism (30/60/90/120 Hz)
-        run: |
-          swift run -c release VeloraBench --replay Tests/Fixtures/diagonal_cut_finesse_replay.json
-          if [ "${{ inputs.run_paired_ai_benchmark }}" = "true" ]; then
-            swift run -c release VeloraBench --quick
-          fi
-
-      - name: Build Unsigned Velora.app (iOS 18.0+, arm64, Release)
-        run: |
+          set -o pipefail
           xcodebuild \
-            -project Velora.xcodeproj \
-            -scheme Velora \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
             -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "${RUNNER_TEMP}/VeloraDerived" \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
-            IPHONEOS_DEPLOYMENT_TARGET=18.0 \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
-            clean build
+            DEVELOPMENT_TEAM="" \
+            VALIDATE_PRODUCT=NO \
+            clean build 2>&1 | tee xcodebuild.log
 
-      - name: Inspect Built Velora.app Bundle & Verify arm64 Mach-O Slice
+      - name: Verify app bundle
         run: |
-          APP_PATH="${RUNNER_TEMP}/VeloraDerived/Build/Products/Release-iphoneos/Velora.app"
-          test -d "${APP_PATH}"
-          test -f "${APP_PATH}/Velora"
-          test -f "${APP_PATH}/default.metallib"
-          test -f "${APP_PATH}/clubs_and_rosters.json"
-          test -f "${APP_PATH}/skill_moves.json"
-          test -f "${APP_PATH}/localization.json"
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/$APP_NAME.app"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          test -d "$APP"
+          test -f "$APP/$APP_NAME"
+          test -f "$APP/default.metallib"
+          test -f "$APP/clubs_and_rosters.json"
+          test -f "$APP/skill_moves.json"
+          test -f "$APP/localization.json"
+          test -f "$APP/Assets.car"
+          ARCHS_FOUND="$(lipo -archs "$APP/$APP_NAME")"
+          echo "Architectures: $ARCHS_FOUND"
+          [ "$ARCHS_FOUND" = "arm64" ]
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion|CFBundleExecutable"
+          du -sh "$APP"
 
-          ARCHS_FOUND="$(lipo -archs "${APP_PATH}/Velora")"
-          echo "Detected Mach-O architectures: ${ARCHS_FOUND}"
-          if [ "${ARCHS_FOUND}" != "arm64" ]; then
-            echo "ERROR: Expected arm64 slice, got '${ARCHS_FOUND}'"
-            exit 1
-          fi
-          file "${APP_PATH}/Velora"
-          plutil -p "${APP_PATH}/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion|UISupportedInterfaceOrientations"
-
-      - name: Package Velora-unsigned.app.zip, Velora-unsigned.ipa & SHA-256 Checksums
+      - name: Package Velora-unsigned.ipa
         run: |
-          APP_PATH="${RUNNER_TEMP}/VeloraDerived/Build/Products/Release-iphoneos/Velora.app"
-          STAGE_DIR="${RUNNER_TEMP}/VeloraPackageStage"
-          rm -rf "${STAGE_DIR}"
-          mkdir -p "${STAGE_DIR}/Payload"
-          cp -R "${APP_PATH}" "${STAGE_DIR}/Payload/Velora.app"
-
-          # 1. Velora-unsigned.app.zip
-          (
-            cd "${STAGE_DIR}/Payload"
-            ditto -c -k --sequesterRsrc --keepParent "Velora.app" "${GITHUB_WORKSPACE}/Velora-unsigned.app.zip"
-          )
-
-          # 2. Velora-unsigned.ipa (Payload/Velora.app)
-          (
-            cd "${STAGE_DIR}"
-            ditto -c -k --sequesterRsrc --keepParent "Payload" "${GITHUB_WORKSPACE}/Velora-unsigned.ipa"
-          )
-
-          # 3. Inspect IPA structure & compute SHA-256 checksums
-          unzip -l "${GITHUB_WORKSPACE}/Velora-unsigned.ipa" | grep "Payload/Velora.app/Velora"
-          shasum -a 256 Velora-unsigned.app.zip Velora-unsigned.ipa | tee SHA256SUMS.txt
-
+          STAGE="$RUNNER_TEMP/stage"
+          rm -rf "$STAGE" && mkdir -p "$STAGE/Payload" dist
+          cp -R "$APP_PATH" "$STAGE/Payload/"
+          # .ipa = zip of Payload/Velora.app
+          (cd "$STAGE" && zip -qry "$GITHUB_WORKSPACE/dist/$APP_NAME-unsigned.ipa" Payload)
+          # plain zipped .app for simulators/tools that want it
+          (cd "$STAGE/Payload" && zip -qry "$GITHUB_WORKSPACE/dist/$APP_NAME-unsigned.app.zip" "$APP_NAME.app")
+          unzip -l "dist/$APP_NAME-unsigned.ipa" | grep "Payload/$APP_NAME.app/$APP_NAME$"
+          (cd dist && shasum -a 256 *.ipa *.app.zip | tee SHA256SUMS.txt)
           {
-            echo "## Velora Unsigned iOS Build Summary"
-            echo "- **Target**: iPhone XS Max (A12 Bionic), iOS 18.0+, \`arm64\`, Landscape"
-            echo "- **Signing**: Unsigned (\`CODE_SIGNING_ALLOWED=NO\`). Requires user signing & provisioning before device installation."
-            echo "### SHA-256 Checksums"
-            echo "\`\`\`"
-            cat SHA256SUMS.txt
-            echo "\`\`\`"
-          } >> "${GITHUB_STEP_SUMMARY}"
+            echo "## Velora unsigned IPA ready"
+            echo "- Target: iOS ${DEPLOYMENT_TARGET}+, arm64, landscape"
+            echo "- Unsigned: sign it before installing (AltStore, Sideloadly, or your Apple developer certificate)."
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Unsigned App, IPA & Checksums
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Velora-unsigned-ios-artifacts
+          name: Velora-unsigned-ipa
+          path: dist/
           if-no-files-found: error
           retention-days: 30
-          path: |
-            Velora-unsigned.app.zip
-            Velora-unsigned.ipa
-            SHA256SUMS.txt
+
+      - name: Attach IPA to GitHub Release (v* tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Velora-unsigned.ipa
+            dist/Velora-unsigned.app.zip
+            dist/SHA256SUMS.txt
+
+      - name: Summarize compile errors
+        if: failure()
+        run: |
+          {
+            echo "## iOS build failed: first compiler errors"
+            echo '```'
+            grep -E "error:|\*\* BUILD FAILED" xcodebuild.log 2>/dev/null | sort -u | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 14

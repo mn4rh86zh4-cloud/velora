@@ -61,6 +61,7 @@ Review date: 2026-12-17 · Reviewer host: Windows 11, Swift 6.1.2 (no Windows SD
 
 ## 6. How to actually verify it (next steps)
 
-1. Push the contents of `Velora-source.zip` to a GitHub repo. The `macos-15` workflow runs `swift test`, the replay check, the quick AI benchmark, and the unsigned IPA build.
+1. Push this repo to GitHub and follow [`IOS_BUILD_GUIDE.md`](IOS_BUILD_GUIDE.md). The workflow now has two independent jobs: `core-tests` (`swift test`, replay check, quick AI benchmark) and `ios-ipa` (unsigned `Velora-unsigned.ipa`). On failure it posts the compiler errors to the run summary and uploads full logs.
+   - **About 10/10:** the score can only go up once there's evidence. A green `ios-ipa` run (the app compiles) plus a green `core-tests` run (the physics and rules hold) would justify about 7–8. Getting near 10 also needs real gameplay on a device, a monotonic AI difficulty curve from real `VeloraBench` numbers, and final character art.
 2. Or, on this PC: install the **Windows 11 SDK** component in the Visual Studio Installer, then run `swift build` and `swift test` in this folder. That would type-check and test the whole `VeloraCore` simulation locally. The iOS app still needs macOS.
 3. Fix the AI difficulty curve and the shot volume once real `VeloraBench` numbers exist.
