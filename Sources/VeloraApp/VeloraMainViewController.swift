@@ -1004,7 +1004,8 @@ public final class VeloraMainViewController: UIViewController {
         let preview = VeloraFormationPreviewView()
         preview.translatesAutoresizingMaskIntoConstraints = false
         preview.tactics = club.defaultTactics
-        preview.starters = club.roster.filter(\.isStarter)
+        // Same slot mapping the match engine uses, so the preview shows where each starter will actually play
+        preview.starters = SquadLineupBuilder.arrange(club.roster.filter(\.isStarter), formation: club.defaultTactics.formation)
         preview.kitColor = VeloraBadgeRenderer.uiColor(club.homeKit.shirtPrimaryHex)
         card.addSubview(preview)
 
@@ -1023,6 +1024,7 @@ public final class VeloraMainViewController: UIViewController {
             self.clubs[self.userSelectedClubIndex].defaultTactics.formation = next
             formBtn.setTitle("\(self.txt("tactics.formation")): \(next.rawValue)", for: .normal)
             preview.tactics = self.clubs[self.userSelectedClubIndex].defaultTactics
+            preview.starters = SquadLineupBuilder.arrange(self.clubs[self.userSelectedClubIndex].roster.filter(\.isStarter), formation: next)
             self.saveUserSettingsAndSquads()
             self.applyLocalizationAndSettings()
         }, for: .touchUpInside)
@@ -1104,7 +1106,8 @@ public final class VeloraMainViewController: UIViewController {
                             self.clubs[self.userSelectedClubIndex].roster[firstIdx].isStarter = pB.isStarter
                             self.clubs[self.userSelectedClubIndex].roster[idx].isStarter = starterA
                             self.clubs[self.userSelectedClubIndex].roster.swapAt(firstIdx, idx)
-                            preview.starters = self.clubs[self.userSelectedClubIndex].roster.filter(\.isStarter)
+                            let edited = self.clubs[self.userSelectedClubIndex]
+                            preview.starters = SquadLineupBuilder.arrange(edited.roster.filter(\.isStarter), formation: edited.defaultTactics.formation)
                             self.saveUserSettingsAndSquads()
                         }
                         self.selectedOutgoingSquadSlot = nil

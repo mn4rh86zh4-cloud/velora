@@ -492,16 +492,24 @@ public final class MatchEngine: @unchecked Sendable {
         ball.lastTouchTeamIndex = 0
     }
 
-    private func spawnFull11v11Formation(kickoffTeamIndex: Int) {
+    /// Lines both teams up for a kickoff. The first kickoff of a match builds each eleven from the club's starters,
+    /// placing every starter in the formation slot that fits them (goalkeeper in slot 0) whatever order the roster
+    /// lists them in. Later kickoffs (after a goal, at half-time, scenario starts) keep whoever is on the pitch:
+    /// substitutes stay on, sent-off players stay off, stamina and bookings carry over.
+    private func spawnFull11v11Formation(kickoffTeamIndex: Int, staminaRecovery: Float = 0) {
+        let onPitch = athletes
         athletes.removeAll(keepingCapacity: true)
-        let homeStarters = Array(homeClub.roster.filter(\.isStarter).prefix(11))
-        let awayStarters = Array(awayClub.roster.filter(\.isStarter).prefix(11))
+        let homeStarters = SquadLineupBuilder.arrange(Array(homeClub.roster.filter(\.isStarter).prefix(11)), formation: homeTactics.formation)
+        let awayStarters = SquadLineupBuilder.arrange(Array(awayClub.roster.filter(\.isStarter).prefix(11)), formation: awayTactics.formation)
 
         for (teamIdx, starters) in [(0, homeStarters), (1, awayStarters)] {
             let tactics = (teamIdx == 0) ? homeTactics : awayTactics
             let anchors = tactics.formation.anchors
             let atkSign = attackSignX(forTeam: teamIdx)
             let facing: Float = atkSign > 0 ? 0.0 : .pi
+            // The striker (slot 9) takes kickoffs unless sent off; then the next forward-most player still on
+            let sentOffSlots = Set(onPitch.filter { $0.teamIndex == teamIdx && $0.isSentOff }.map(\.slotIndex))
+            let takerSlot = [9, 10, 8, 7, 6, 5, 4, 3, 2, 1].first { !sentOffSlots.contains($0) } ?? 9
 
             for slot in 0..<min(11, starters.count) {
                 let anchor = anchors[slot]
@@ -512,7 +520,7 @@ public final class MatchEngine: @unchecked Sendable {
                 }
                 var latMeters = anchor.yNorm * pitch.halfWidth * 0.72 * atkSign
                 // Kickoff taker stands at center spot
-                if teamIdx == kickoffTeamIndex && slot == 9 {
+                if teamIdx == kickoffTeamIndex && slot == takerSlot {
                     fwdMeters = -0.35
                     latMeters = 0.0
                 } else if teamIdx != kickoffTeamIndex && fwdMeters > -9.3 && abs(latMeters) < 9.3 {
@@ -520,19 +528,36 @@ public final class MatchEngine: @unchecked Sendable {
                 }
 
                 let worldPos = Vec2(fwdMeters * atkSign, latMeters)
-                athletes.append(AthleteState(
+                let carried = onPitch.first { $0.teamIndex == teamIdx && $0.slotIndex == slot }
+                let staysOff = carried?.isSentOff ?? false
+                var athlete = AthleteState(
                     index: athletes.count,
                     teamIndex: teamIdx,
                     slotIndex: slot,
-                    definition: starters[slot],
-                    spawnPosition: worldPos,
+                    definition: carried?.definition ?? starters[slot],
+                    // A sent-off player is rebuilt where he already is (off the pitch), pose included
+                    spawnPosition: staysOff ? (carried?.position.xy ?? worldPos) : worldPos,
                     facingYaw: facing
-                ))
+                )
+                if let previous = carried {
+                    athlete.stamina = min(1.0, previous.stamina + staminaRecovery)
+                    athlete.yellowCards = previous.yellowCards
+                    athlete.isSentOff = previous.isSentOff
+                }
+                athletes.append(athlete)
             }
         }
 
-        let homeTaker = athletes.first { $0.teamIndex == 0 && $0.slotIndex == 9 }?.index ?? 9
-        let awayTaker = athletes.first { $0.teamIndex == 1 && $0.slotIndex == 9 }?.index ?? 20
+        func kickoffTaker(team: Int) -> Int? {
+            for slot in [9, 10, 8, 7, 6, 5, 4, 3, 2, 1] {
+                if let a = athletes.first(where: { $0.teamIndex == team && $0.slotIndex == slot && !$0.isSentOff }) {
+                    return a.index
+                }
+            }
+            return nil
+        }
+        let homeTaker = kickoffTaker(team: 0) ?? 9
+        let awayTaker = kickoffTaker(team: 1) ?? 20
         controlledAthleteIndex = [homeTaker, awayTaker]
         possessionTeamIndex = kickoffTeamIndex
         ball.reset(at: Vec3(0, 0, BallState.radius))
@@ -726,7 +751,7 @@ public final class MatchEngine: @unchecked Sendable {
                     elapsedMatchSeconds = 0
                     addedStoppageSeconds = 4.0
                     applyQueuedSubstitutions(tick: tick)
-                    spawnFull11v11Formation(kickoffTeamIndex: 1)
+                    spawnFull11v11Formation(kickoffTeamIndex: 1, staminaRecovery: 0.3) // half-time rest
                 } else {
                     pendingRestart = restart
                 }

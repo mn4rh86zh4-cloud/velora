@@ -515,9 +515,15 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         let skills = try VeloraDataRepository.loadSkillMoves()
         let loc = try VeloraDataRepository.loadLocalization()
 
-        // Verify all 8 clubs x 18 players = 144 athletes & automatic kit contrast resolution across all 64 pairs!
-        XCTAssertEqual(clubs.count, 8)
-        XCTAssertEqual(clubs.reduce(0) { $0 + $1.roster.count }, 144)
+        // Verify all 16 clubs x 18 players = 288 athletes & automatic kit contrast resolution across all 240 pairs!
+        XCTAssertEqual(clubs.count, 16)
+        XCTAssertEqual(clubs.reduce(0) { $0 + $1.roster.count }, 288)
+        XCTAssertEqual(Set(clubs.map(\.id)).count, 16, "Club ids are unique")
+        XCTAssertEqual(Set(clubs.flatMap { $0.roster.map(\.id) }).count, 288, "Player ids are unique")
+        for club in clubs {
+            XCTAssertEqual(club.roster.filter(\.isStarter).count, 11, "\(club.id) names eleven starters")
+            XCTAssertEqual(club.roster.filter { $0.isStarter && $0.primaryPosition == .goalkeeper }.count, 1, "\(club.id) starts one goalkeeper")
+        }
         for home in clubs {
             for away in clubs where home.id != away.id {
                 let resolved = KitContrastChecker.resolveMatchKits(homeClub: home, awayClub: away, highContrast: true)

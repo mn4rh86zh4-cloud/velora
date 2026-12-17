@@ -390,7 +390,8 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         clubID: String,
         clubs: [ClubDefinition],
         managerName: String = "Manager",
-        seed: UInt64 = 0x56454C4F52414341
+        seed: UInt64 = 0x56454C4F52414341,
+        doubleRoundRobin: Bool? = nil
     ) -> ManagerCareerState {
         var squads: [String: [PlayerDefinition]] = [:]
         var formations: [String: FormationID] = [:]
@@ -398,7 +399,10 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
             formations[club.id] = club.defaultTactics.formation
             squads[club.id] = SquadLineupBuilder.arrange(club.roster, formation: club.defaultTactics.formation)
         }
-        let season = LeagueSeasonState.createNew(userClubID: clubID, clubIDs: clubs.map(\.id), seasonNumber: 1, seed: seed)
+        // Home-and-away seasons for small leagues; with more than 10 clubs everyone meets once (15 rounds for 16)
+        let homeAndAway = doubleRoundRobin ?? (clubs.count <= 10)
+        let season = LeagueSeasonState.createNew(userClubID: clubID, clubIDs: clubs.map(\.id),
+                                                 doubleRoundRobin: homeAndAway, seasonNumber: 1, seed: seed)
         var career = ManagerCareerState(
             managerName: managerName,
             clubID: clubID,
@@ -586,9 +590,11 @@ public struct ManagerCareerState: Sendable, Codable, Equatable {
         if position == 1 { leagueTitles += 1 }
         budget += prize
         morale = objectiveMet ? max(morale, 0.65) : min(morale, 0.45)
+        let homeAndAway = season.totalRounds > max(1, season.clubIDs.count - 1)
         season = LeagueSeasonState.createNew(
             userClubID: clubID,
             clubIDs: season.clubIDs,
+            doubleRoundRobin: homeAndAway,
             seasonNumber: season.seasonNumber + 1,
             seed: seed &+ UInt64(season.seasonNumber) &* 0x2545_F491_4F6C_DD1D
         )

@@ -175,6 +175,49 @@ final class CareerLeagueAndEventsTests: XCTestCase {
         XCTAssertLessThan(tick, 13_000, "Only the last 30 minutes are played (a full 5-minute match is 18,000 ticks)")
     }
 
+    /// Kickoffs after a goal (and at half-time) must not revive sent-off players, undo substitutions or refill stamina;
+    /// starters are placed in the formation slots that fit them whatever the roster order.
+    func testKickoffRespawnKeepsSendOffsAndFatigueAndSlotsFitRoles() throws {
+        let clubs = try VeloraDataRepository.loadClubs()
+        let skills = try VeloraDataRepository.loadSkillMoves()
+        let engine = MatchEngine(mode: .fullMatch11v11, homeClub: clubs[0], awayClub: clubs[1], skillMoves: skills,
+                                 humanControlledTeams: [0])
+
+        // Every side: goalkeeper in slot 0; a 4-2-3-1 puts its striker in slot 10
+        for team in 0...1 {
+            XCTAssertEqual(engine.athletes.first { $0.teamIndex == team && $0.slotIndex == 0 }?.definition.primaryPosition, .goalkeeper)
+        }
+        if clubs[1].defaultTactics.formation == .f4231 {
+            XCTAssertEqual(engine.athletes.first { $0.teamIndex == 1 && $0.slotIndex == 10 }?.definition.primaryPosition, .striker)
+        }
+
+        engine.applyScenarioStart(homeGoals: 0, awayGoals: 0, startMinute: 20, homeSentOff: 1)
+        let sentOff = try XCTUnwrap(engine.athletes.first { $0.teamIndex == 0 && $0.isSentOff })
+        let tiredIndex = try XCTUnwrap(engine.athletes.first { $0.teamIndex == 1 && $0.slotIndex == 6 }).index
+        engine.athletes[tiredIndex].stamina = 0.4
+
+        // Home scores (first half: home attacks +X), which triggers the kickoff respawn
+        engine.phase = .openPlay
+        engine.pendingRestart = nil
+        for i in engine.athletes.indices where engine.athletes[i].definition.primaryPosition == .goalkeeper {
+            engine.athletes[i].position = Vec3(0, 20, 0)
+        }
+        engine.ball.reset(at: Vec3(51.8, 1.2, 1.1), velocity: Vec3(24.0, 0, 0))
+        var tick = 1
+        while engine.stats[0].goals == 0 && tick < 30 {
+            engine.stepFixedTick(tick: tick)
+            tick += 1
+        }
+        XCTAssertEqual(engine.stats[0].goals, 1)
+        XCTAssertTrue(engine.athletes[sentOff.index].isSentOff, "A sent-off player must not come back after a goal")
+        XCTAssertEqual(engine.athletes.filter { $0.teamIndex == 0 && $0.isSentOff }.count, 1)
+        XCTAssertGreaterThan(abs(engine.athletes[sentOff.index].position.y), engine.pitch.halfWidth, "Sent-off player stays off the pitch")
+        XCTAssertLessThan(engine.athletes[tiredIndex].stamina, 0.6, "Stamina carries across kickoffs")
+        let restart = try XCTUnwrap(engine.pendingRestart)
+        XCTAssertEqual(restart.kind, .kickoff)
+        XCTAssertFalse(engine.athletes[restart.takerAthleteIndex].isSentOff, "The kickoff taker must be on the pitch")
+    }
+
     func testOpponentResolutionForChallenges() throws {
         let clubs = try VeloraDataRepository.loadClubs()
         let user = clubs[0]

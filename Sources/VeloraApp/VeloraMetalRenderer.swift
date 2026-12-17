@@ -93,6 +93,8 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
     // multisample colour/depth that is resolved on-tile into offscreenColorTex, so edges (pitch lines, kits,
     // stands) stop crawling at almost no bandwidth cost on the A12 tile-based GPU.
     private let msaaSampleCount: Int
+    private var lastCPUWorkSeconds: Double = 0
+    private var lastGPUWorkSeconds: Double = 0
     private var offscreenColorTex: MTLTexture?
     private var offscreenMSAAColorTex: MTLTexture?
     private var offscreenDepthTex: MTLTexture?
@@ -278,6 +280,7 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
 
     public func draw(in view: MTKView) {
         let now = CACurrentMediaTime()
+        let frameWorkStart = now
         let dtDouble = min(0.1, max(0.001, now - lastFrameTimestamp))
         lastFrameTimestamp = now
         let dt = Float(dtDouble)
@@ -291,8 +294,11 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
         // Advance simulation & UI callback before encoding GPU frame
         onFrameStepCallback?(dtDouble)
 
+        // The quality governor is fed the previous frame's real cost (main-thread simulation + encoding, and GPU time),
+        // not the vsync interval, which reads ~16.7 ms whenever the game keeps up
         telemetry.recordFrameCompleted(
             frameDurationSeconds: dtDouble,
+            workSeconds: max(lastCPUWorkSeconds, lastGPUWorkSeconds),
             targetFPS: targetFPS,
             userCrowdTier: settings.crowdDensityTier,
             userShadowsEnabled: settings.shadowsEnabled
@@ -409,6 +415,11 @@ public final class VeloraMetalRenderer: NSObject, MTKViewDelegate {
             upEnc.endEncoding()
         }
 
+        lastCPUWorkSeconds = CACurrentMediaTime() - frameWorkStart
+        cmdBuf.addCompletedHandler { [weak self] completed in
+            let gpuSeconds = max(0, completed.gpuEndTime - completed.gpuStartTime)
+            DispatchQueue.main.async { self?.lastGPUWorkSeconds = gpuSeconds }
+        }
         cmdBuf.present(drawable)
         cmdBuf.commit()
     }

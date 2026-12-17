@@ -219,6 +219,7 @@ public final class VeloraTelemetryLogger {
 
     private var frameTimesMs: [Double] = []
     private var rollingWindowMs: [Double] = []
+    private var workWindowMs: [Double] = []
     private var touchLatenciesMs: [Double] = []
     public private(set) var droppedFrameCount: Int = 0
     public private(set) var peakResidentMemoryMB: Double = 0.0
@@ -245,6 +246,7 @@ public final class VeloraTelemetryLogger {
     /// Records frame time, updates dynamic A12 degradation hierarchy (Crowds -> Shadows -> Resolution), and samples memory.
     public func recordFrameCompleted(
         frameDurationSeconds: Double,
+        workSeconds: Double = 0,
         targetFPS: Int,
         userCrowdTier: Int,
         userShadowsEnabled: Bool
@@ -273,6 +275,10 @@ public final class VeloraTelemetryLogger {
         if rollingWindowMs.count > 30 {
             rollingWindowMs.removeFirst()
         }
+        workWindowMs.append(workSeconds * 1000.0)
+        if workWindowMs.count > 30 {
+            workWindowMs.removeFirst()
+        }
 
         if frameTimesMs.count % 60 == 0 {
             peakResidentMemoryMB = max(peakResidentMemoryMB, Self.queryResidentMemoryMB())
@@ -284,10 +290,16 @@ public final class VeloraTelemetryLogger {
             return
         }
         guard rollingWindowMs.count == 30 else { return }
-        let avgMs = rollingWindowMs.reduce(0, +) / 30.0
+        let avgIntervalMs = rollingWindowMs.reduce(0, +) / 30.0
+        let avgWorkMs = workWindowMs.reduce(0, +) / Double(max(1, workWindowMs.count))
         let userMaxCrowd: Float = (userCrowdTier == 0) ? 0.25 : ((userCrowdTier == 1) ? 0.60 : 1.0)
+        // Load = measured CPU/GPU work per frame. The display interval sits at the budget whenever frames are on
+        // time, so it only counts as overload when frames are really being missed.
+        let hasWorkTiming = avgWorkMs > 0.05
+        let overloaded = (hasWorkTiming && avgWorkMs > budgetMs * 0.88) || avgIntervalMs > budgetMs * 1.12
+        let hasHeadroom = hasWorkTiming && avgWorkMs < budgetMs * 0.62 && avgIntervalMs < budgetMs * 1.06
 
-        if avgMs > budgetMs * 0.96 {
+        if overloaded {
             if dynamicCrowdFraction > 0.30 {
                 dynamicCrowdFraction = max(0.25, dynamicCrowdFraction - 0.20)
             } else if dynamicShadowActiveCount > 8 {
@@ -296,7 +308,7 @@ public final class VeloraTelemetryLogger {
                 resolutionScale = max(0.72, resolutionScale - 0.07)
             }
             adjustCooldownFrames = 45
-        } else if avgMs < budgetMs * 0.72 && ProcessInfo.processInfo.thermalState != .serious && ProcessInfo.processInfo.thermalState != .critical {
+        } else if hasHeadroom && ProcessInfo.processInfo.thermalState != .serious && ProcessInfo.processInfo.thermalState != .critical {
             if resolutionScale < 1.0 {
                 resolutionScale = min(1.0, resolutionScale + 0.05)
                 adjustCooldownFrames = 90
