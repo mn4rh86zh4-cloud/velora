@@ -252,6 +252,7 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         engineOff.ball.reset(at: Vec3(20.4, 0, BallState.radius), velocity: Vec3(16.0, 0, 0.2))
         engineOff.ball.lastTouchAthleteIndex = 7
         engineOff.ball.lastTouchTeamIndex = 0
+        engineOff.ball.lastTouchTick = 10   // as a real kick would: stops the passer re-trapping his own pass
         engineOff.recordKickReleasedStatsAndOffside(strikerIndex: 7, kind: .throughBall, exemptOffside: false, tick: 10)
 
         XCTAssertEqual(engineOff.offsideRecord?.flaggedAthleteIndices.contains(9), true, "Striker ahead of second-last defender at pass release must be flagged")
@@ -293,15 +294,28 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         enginePassive.athletes[9].position = Vec3(30.5, -2.0, 0) // Onside striker at +30.5m (< +32m at release!)
 
         enginePassive.ball.reset(at: Vec3(20.5, -2.0, BallState.radius), velocity: Vec3(14.0, 0, 0.1))
+        enginePassive.ball.lastTouchAthleteIndex = 7
+        enginePassive.ball.lastTouchTeamIndex = 0
+        enginePassive.ball.lastTouchTick = 10
         enginePassive.recordKickReleasedStatsAndOffside(strikerIndex: 7, kind: .throughBall, exemptOffside: false, tick: 10)
         XCTAssertEqual(enginePassive.offsideRecord?.flaggedAthleteIndices, [8])
 
         // Onside striker sprints past +32m AFTER pass release and receives ball cleanly!
         enginePassive.controlledAthleteIndex[0] = 9
+        var traceB: [String] = []
         for t in 11...80 {
             enginePassive.stepFixedTick(tick: t, humanInputsByTeam: [0: PlayerInputState(moveStick: Vec2(1, 0), isSprinting: true)])
+            if t % 12 == 0 {
+                let b = enginePassive.ball
+                traceB.append(String(format: "t%ld b(%.1f,%.1f) v%.1f lt%ld@%ld rec%ld s9x%.1f w8(%.1f,%.1f)",
+                                     t, b.position.x, b.position.y, b.velocity.length,
+                                     b.lastTouchAthleteIndex ?? -1, b.lastTouchTick,
+                                     enginePassive.offsideRecord == nil ? 0 : 1,
+                                     enginePassive.athletes[9].position.x,
+                                     enginePassive.athletes[8].position.x, enginePassive.athletes[8].position.y))
+            }
         }
-        XCTAssertEqual(enginePassive.stats[0].offsides, 0, "Onside runner passing defenders AFTER release while passive teammate stays uninvolved must remain ONSIDE")
+        XCTAssertEqual(enginePassive.stats[0].offsides, 0, "Onside runner passing defenders AFTER release while passive teammate stays uninvolved must remain ONSIDE. trace: \(traceB.joined(separator: " | "))")
     }
 
     // MARK: - 7. Physically Blocked Passes & Order-Independent Simultaneous Contacts
