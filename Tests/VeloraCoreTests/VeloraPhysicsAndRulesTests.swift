@@ -257,12 +257,25 @@ final class VeloraPhysicsAndRulesTests: XCTestCase {
         XCTAssertEqual(engineOff.offsideRecord?.flaggedAthleteIndices.contains(9), true, "Striker ahead of second-last defender at pass release must be flagged")
         XCTAssertEqual(engineOff.stats[0].offsides, 0, "Offside must NOT be whistled before involvement!")
 
-        // Run until ball reaches offside striker at +36m
-        for t in 11...95 {
+        // The striker is the human-controlled player with a neutral stick, so he holds his offside position
+        // (an AI striker would sprint toward goal and outrun the slowing pass inside the test window).
+        engineOff.controlledAthleteIndex[0] = 9
+
+        // Run until ball reaches offside striker at +36m (keep a compact trace for the failure message)
+        var trace: [String] = []
+        for t in 11...180 {
             engineOff.stepFixedTick(tick: t, humanInputsByTeam: [0: .neutral])
+            if t % 12 == 0 {
+                let b = engineOff.ball
+                let s = engineOff.athletes[9].position
+                trace.append(String(format: "t%ld b(%.1f,%.1f,%.2f) v%.1f lt%ld/%ld@%ld rec%ld s9(%.1f,%.1f)",
+                                    t, b.position.x, b.position.y, b.position.z, b.velocity.length,
+                                    b.lastTouchAthleteIndex ?? -1, b.lastTouchTeamIndex ?? -1, b.lastTouchTick,
+                                    engineOff.offsideRecord == nil ? 0 : 1, s.x, s.y))
+            }
             if engineOff.stats[0].offsides > 0 { break }
         }
-        XCTAssertEqual(engineOff.stats[0].offsides, 1, "Offside must be whistled once flagged striker becomes involved with ball")
+        XCTAssertEqual(engineOff.stats[0].offsides, 1, "Offside must be whistled once flagged striker becomes involved with ball. phase=\(engineOff.phase) trace: \(trace.joined(separator: " | "))")
         XCTAssertEqual(engineOff.pendingRestart?.kind, .indirectFreeKickOffside)
 
         // Subtest B: Passive offside winger on far flank ignores ball while ONSIDE runner receives through-ball -> NO OFFSIDE!
