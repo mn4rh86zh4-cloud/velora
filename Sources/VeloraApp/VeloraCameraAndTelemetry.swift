@@ -160,16 +160,20 @@ public final class VeloraCameraController {
                 return
             }
             if let scorerIdx = engine.ball.lastTouchAthleteIndex, snap.athletes.indices.contains(scorerIdx) {
-                let hero = snap.athletes[scorerIdx].position
+                let heroState = snap.athletes[scorerIdx]
+                let hero = heroState.position
+                // In front of the scorer and a little to one side, at eye height, so the face is in shot
+                let forward = Vec3(cos(heroState.hipYaw), sin(heroState.hipYaw), 0)
+                let side = Vec3(-forward.y, forward.x, 0)
+                let offset = hero + forward * 4.4 + side * 1.5 + Vec3(0, 0, 1.6)
                 // Stay between the touchline and the dugouts/boards (dugouts start 3.9 m off the line) and out of
                 // the goal mouth, so nothing solid sits between the lens and the scorer
-                let offset = hero + Vec3(-4.2, -5.0, 2.0)
                 let desiredEye = Vec3(
                     MathUtil.clamp(offset.x, -engine.pitch.halfLength + 0.5, engine.pitch.halfLength - 0.5),
                     MathUtil.clamp(offset.y, -engine.pitch.halfWidth - 2.0, engine.pitch.halfWidth + 2.0),
-                    max(2.0, offset.z)
+                    max(1.4, offset.z)
                 )
-                approach(eye: desiredEye, look: hero + Vec3(0, 0, 1.05), eyeRate: 5.0 * dt, lookRate: 7.5 * dt, fov: 35.0 * .pi / 180.0)
+                approach(eye: desiredEye, look: hero + Vec3(0, 0, 1.3), eyeRate: 5.0 * dt, lookRate: 7.5 * dt, fov: 30.0 * .pi / 180.0)
                 return
             }
         }

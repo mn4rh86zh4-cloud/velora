@@ -175,9 +175,9 @@ public final class VeloraMainViewController: UIViewController {
             if let camIndex = args.firstIndex(of: "-VeloraGoalCameraAt"), camIndex + 1 < args.count,
                let at = Double(args[camIndex + 1]) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
-                    // Each shot held for 6 s: the simulator's screenshot tool captures up to 3 s after it is asked
-                    self?.renderer?.camera.triggerGoalCelebrationAndReplay(closeupSeconds: 6, replaySeconds: 6)
-                    for delay in [0.5, 6.6] { // during the close-up, then during the replay
+                    // Each shot held for 20 s: on CI runners the simulator's screenshot tool can take 15 s to capture
+                    self?.renderer?.camera.triggerGoalCelebrationAndReplay(closeupSeconds: 20, replaySeconds: 20)
+                    for delay in [0.5, 20.6] { // during the close-up, then during the replay
                         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                             guard let cam = self?.renderer?.camera else { return }
                             print(String(format: "VELORA_GOALCAM t=+%.1fs eye=(%.1f,%.1f,%.1f) mode=%@",
@@ -186,7 +186,7 @@ public final class VeloraMainViewController: UIViewController {
                     }
                     // Camera trace with wall-clock time, so CI can tell which camera each screenshot caught
                     for step in 0...42 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + Double(step) * 0.3) { [weak self] in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Double(step)) { [weak self] in
                             guard let cam = self?.renderer?.camera, let eng = self?.matchEngine else { return }
                             print(String(format: "VELORA_CAMTRACE wall=%.2f clock=%.2f mode=%@ eye=(%.1f,%.1f,%.1f)",
                                          Date().timeIntervalSince1970, eng.elapsedMatchSeconds, "\(cam.mode)",
