@@ -153,59 +153,96 @@ public enum VeloraSkinningPalette {
         var hipLP = s3(pose.leftLeg.hip)
         var hipRP = s3(pose.rightLeg.hip)
 
-        // Home screen vignette animation: Floodlit player kneeling on one knee tightening right boot laces!
+        // Home screen vignette animation: Floodlit player kneeling naturally on left knee tightening right boot laces
+        let isKneelingVignette = (bootTighteningOverride != nil)
         if let t = bootTighteningOverride {
             let base = SIMD3<Float>(pelvisP.x, pelvisP.y, 0)
             let left = SIMD3<Float>(-fwd.y, fwd.x, 0)
-            pelvisP = base + SIMD3<Float>(0, 0, 0.44 * heightMeters)
-            chestP  = pelvisP + fwd * (0.19 * heightMeters) + SIMD3<Float>(0, 0, 0.14 * heightMeters)
-            headP   = chestP + fwd * (0.12 * heightMeters) + SIMD3<Float>(0, 0, 0.08 * heightMeters)
-            hipLP   = pelvisP + left * (0.06 * heightMeters)
-            hipRP   = pelvisP - left * (0.06 * heightMeters)
-            // Left knee resting near turf, right knee raised forward with boot planted for lace tightening!
-            kneeLP  = base - fwd * 0.18 + left * 0.10 + SIMD3<Float>(0, 0, 0.06)
-            ankleLP = kneeLP - fwd * 0.34 + SIMD3<Float>(0, 0, 0.03)
-            toeLP   = ankleLP - fwd * 0.14
-            kneeRP  = pelvisP + fwd * 0.32 - left * 0.06 + SIMD3<Float>(0, 0, 0.04)
-            ankleRP = base + fwd * 0.34 - left * 0.06 + SIMD3<Float>(0, 0, 0.045)
+            pelvisP = base + SIMD3<Float>(0, 0, 0.42 * heightMeters)
+            chestP  = pelvisP + fwd * (0.16 * heightMeters) + SIMD3<Float>(0, 0, 0.19 * heightMeters)
+            headP   = chestP + fwd * (0.09 * heightMeters) + SIMD3<Float>(0, 0, 0.14 * heightMeters)
+            hipLP   = pelvisP + left * (0.056 * heightMeters)
+            hipRP   = pelvisP - left * (0.056 * heightMeters)
+            // Left knee resting cleanly on turf, right foot planted flat in front for lace tightening
+            kneeLP  = base - fwd * 0.06 + left * 0.10 + SIMD3<Float>(0, 0, 0.065)
+            ankleLP = kneeLP - fwd * 0.36 + SIMD3<Float>(0, 0, 0.04)
+            toeLP   = ankleLP - fwd * 0.13 + SIMD3<Float>(0, 0, 0.01)
+            kneeRP  = pelvisP + fwd * 0.30 - left * 0.09 + SIMD3<Float>(0, 0, 0.03)
+            ankleRP = base + fwd * 0.34 - left * 0.09 + SIMD3<Float>(0, 0, 0.055)
             toeRP   = ankleRP + fwd * 0.21
-            shLP    = chestP + left * (0.12 * heightMeters)
-            shRP    = chestP - left * (0.12 * heightMeters)
-            let lacePull = sin(t * 3.4) * 0.028
-            let bootTop = ankleRP + fwd * 0.10 + SIMD3<Float>(0, 0, 0.05)
-            handLP  = bootTop + left * (0.035 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.5)
-            handRP  = bootTop - left * (0.035 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.5)
-            elbowLP = (shLP + handLP) * 0.5 + left * 0.09 + SIMD3<Float>(0, 0, 0.05)
-            elbowRP = (shRP + handRP) * 0.5 - left * 0.09 + SIMD3<Float>(0, 0, 0.05)
+            shLP    = chestP + left * (0.112 * heightMeters * shoulderScale)
+            shRP    = chestP - left * (0.112 * heightMeters * shoulderScale)
+            let lacePull = sin(t * 3.2) * 0.024
+            let laceKnot = ankleRP + fwd * 0.09 + SIMD3<Float>(0, 0, 0.075)
+            handLP  = laceKnot + left * (0.042 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.4)
+            handRP  = laceKnot - left * (0.042 + lacePull) + SIMD3<Float>(0, 0, abs(lacePull) * 0.4)
+            elbowLP = (shLP + handLP) * 0.5 + left * 0.13 - fwd * 0.04 + SIMD3<Float>(0, 0, 0.05)
+            elbowRP = (shRP + handRP) * 0.5 - left * 0.13 - fwd * 0.04 + SIMD3<Float>(0, 0, 0.05)
         }
 
-        let midSpine = (pelvisP + chestP) * 0.5
-        let neckBase = chestP + (headP - chestP) * 0.34
-        let headTop  = headP + SIMD3<Float>(0, 0, 0.11 * heightMeters)
+        // Classical 7.5-head athletic proportions derived cleanly from pelvis -> chest axis (keeps VeloraCore physics untouched)
+        let torsoAxisRaw = chestP - pelvisP
+        let torsoLen = max(0.05, simd_length(torsoAxisRaw))
+        let torsoUp = torsoAxisRaw / torsoLen
+        let leftAxis = SIMD3<Float>(-fwd.y, fwd.x, 0)
 
-        mats[Int(AthleteBoneIndex.pelvis.rawValue)]     = segmentMatrix(from: pelvisP - SIMD3<Float>(0, 0, 0.07), to: midSpine, forwardRef: fwd, radiusXY: SIMD2<Float>(0.135 * shoulderScale, 0.155 * shoulderScale))
-        mats[Int(AthleteBoneIndex.spineLower.rawValue)] = segmentMatrix(from: midSpine, to: chestP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.13 * shoulderScale, 0.165 * shoulderScale))
-        mats[Int(AthleteBoneIndex.chest.rawValue)]      = segmentMatrix(from: midSpine, to: neckBase, forwardRef: fwd, radiusXY: SIMD2<Float>(0.142 * shoulderScale, 0.185 * shoulderScale))
-        mats[Int(AthleteBoneIndex.neck.rawValue)]       = segmentMatrix(from: neckBase, to: headP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.056, 0.056))
-        mats[Int(AthleteBoneIndex.head.rawValue)]       = segmentMatrix(from: headP - SIMD3<Float>(0, 0, 0.04), to: headTop, forwardRef: fwd, radiusXY: SIMD2<Float>(0.096, 0.088))
+        let pelvisBottom = pelvisP - torsoUp * (0.055 * heightMeters)
+        let waistP       = pelvisP + torsoUp * (0.085 * heightMeters)
+        let collarTop    = chestP + torsoUp * (0.068 * heightMeters)
+        let neckBase     = chestP + torsoUp * (0.052 * heightMeters)
+
+        // Head height = exactly 1/7.5 of stature (~0.240 m for a 1.80 m player), width ~0.162 m, depth ~0.194 m
+        let headHeight = heightMeters / 7.5
+        let headUp: SIMD3<Float>
+        let headForward: SIMD3<Float>
+        let headChin: SIMD3<Float>
+        let headTop: SIMD3<Float>
+        if isKneelingVignette {
+            // Slight natural downward gaze toward the laces
+            headUp = simd_normalize(torsoUp + fwd * 0.48)
+            headForward = simd_normalize(fwd - torsoUp * 0.48)
+            headChin = collarTop + torsoUp * (0.042 * heightMeters) + fwd * (0.03 * heightMeters)
+            headTop = headChin + headUp * headHeight
+        } else {
+            headUp = simd_normalize(SIMD3<Float>(torsoUp.x * 0.35, torsoUp.y * 0.35, 1.0))
+            headForward = fwd
+            headChin = collarTop + torsoUp * (0.044 * heightMeters)
+            headTop = headChin + headUp * headHeight
+        }
+        let neckTop = headChin + headUp * (0.034 * heightMeters)
+
+        // Anchor shoulder caps snugly inside the upper deltoid shelf so sleeves meet the torso with no gap
+        let shoulderAnchorL = chestP + torsoUp * (0.032 * heightMeters) + leftAxis * (0.102 * heightMeters * shoulderScale)
+        let shoulderAnchorR = chestP + torsoUp * (0.032 * heightMeters) - leftAxis * (0.102 * heightMeters * shoulderScale)
+
+        let armBaseL = isKneelingVignette ? shLP : shoulderAnchorL
+        let armBaseR = isKneelingVignette ? shRP : shoulderAnchorR
+
+        mats[Int(AthleteBoneIndex.pelvis.rawValue)]     = segmentMatrix(from: pelvisBottom, to: waistP + torsoUp * (0.03 * heightMeters), forwardRef: fwd, radiusXY: SIMD2<Float>(0.112 * shoulderScale, 0.156 * shoulderScale))
+        mats[Int(AthleteBoneIndex.spineLower.rawValue)] = segmentMatrix(from: waistP, to: chestP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.110 * shoulderScale, 0.158 * shoulderScale))
+        mats[Int(AthleteBoneIndex.chest.rawValue)]      = segmentMatrix(from: waistP - torsoUp * (0.02 * heightMeters), to: collarTop, forwardRef: fwd, radiusXY: SIMD2<Float>(0.118 * shoulderScale, 0.190 * shoulderScale))
+        mats[Int(AthleteBoneIndex.neck.rawValue)]       = segmentMatrix(from: neckBase, to: neckTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.0355 * heightMeters * widthScale, 0.0345 * heightMeters * widthScale))
+        mats[Int(AthleteBoneIndex.head.rawValue)]       = segmentMatrix(from: headChin, to: headTop, forwardRef: headForward, radiusXY: SIMD2<Float>(0.054 * heightMeters, 0.045 * heightMeters))
         mats[Int(AthleteBoneIndex.hairCrown.rawValue)]  = mats[Int(AthleteBoneIndex.head.rawValue)]
 
-        mats[Int(AthleteBoneIndex.upperArmL.rawValue)]  = segmentMatrix(from: shLP, to: elbowLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.052 * widthScale, 0.052 * widthScale))
-        mats[Int(AthleteBoneIndex.forearmL.rawValue)]   = segmentMatrix(from: elbowLP, to: handLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.042 * widthScale, 0.042 * widthScale))
-        mats[Int(AthleteBoneIndex.handL.rawValue)]      = segmentMatrix(from: handLP, to: handLP + simd_normalize(handLP - elbowLP + SIMD3<Float>(0, 0, 1e-4)) * 0.09, forwardRef: fwd, radiusXY: SIMD2<Float>(0.036, 0.026))
+        mats[Int(AthleteBoneIndex.upperArmL.rawValue)]  = segmentMatrix(from: armBaseL, to: elbowLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.058 * widthScale, 0.054 * widthScale))
+        mats[Int(AthleteBoneIndex.forearmL.rawValue)]   = segmentMatrix(from: elbowLP, to: handLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.047 * widthScale, 0.043 * widthScale))
+        let handDirL = simd_normalize(handLP - elbowLP + SIMD3<Float>(0, 0, -1e-4))
+        mats[Int(AthleteBoneIndex.handL.rawValue)]      = segmentMatrix(from: handLP - handDirL * 0.015, to: handLP + handDirL * (0.095 * heightMeters), forwardRef: fwd, radiusXY: SIMD2<Float>(0.042 * widthScale, 0.019 * widthScale))
 
-        mats[Int(AthleteBoneIndex.upperArmR.rawValue)]  = segmentMatrix(from: shRP, to: elbowRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.052 * widthScale, 0.052 * widthScale))
-        mats[Int(AthleteBoneIndex.forearmR.rawValue)]   = segmentMatrix(from: elbowRP, to: handRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.042 * widthScale, 0.042 * widthScale))
-        mats[Int(AthleteBoneIndex.handR.rawValue)]      = segmentMatrix(from: handRP, to: handRP + simd_normalize(handRP - elbowRP + SIMD3<Float>(0, 0, 1e-4)) * 0.09, forwardRef: fwd, radiusXY: SIMD2<Float>(0.036, 0.026))
+        mats[Int(AthleteBoneIndex.upperArmR.rawValue)]  = segmentMatrix(from: armBaseR, to: elbowRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.058 * widthScale, 0.054 * widthScale))
+        mats[Int(AthleteBoneIndex.forearmR.rawValue)]   = segmentMatrix(from: elbowRP, to: handRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.047 * widthScale, 0.043 * widthScale))
+        let handDirR = simd_normalize(handRP - elbowRP + SIMD3<Float>(0, 0, -1e-4))
+        mats[Int(AthleteBoneIndex.handR.rawValue)]      = segmentMatrix(from: handRP - handDirR * 0.015, to: handRP + handDirR * (0.095 * heightMeters), forwardRef: fwd, radiusXY: SIMD2<Float>(0.042 * widthScale, 0.019 * widthScale))
 
-        mats[Int(AthleteBoneIndex.thighL.rawValue)]     = segmentMatrix(from: hipLP, to: kneeLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.078 * widthScale, 0.074 * widthScale))
-        mats[Int(AthleteBoneIndex.shinL.rawValue)]      = segmentMatrix(from: kneeLP, to: ankleLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.056 * widthScale, 0.054 * widthScale))
-        mats[Int(AthleteBoneIndex.footL.rawValue)]      = segmentMatrix(from: ankleLP, to: toeLP, forwardRef: SIMD3<Float>(0, 0, 1), radiusXY: SIMD2<Float>(0.046, 0.048))
+        mats[Int(AthleteBoneIndex.thighL.rawValue)]     = segmentMatrix(from: hipLP + torsoUp * 0.02, to: kneeLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.086 * widthScale, 0.080 * widthScale))
+        mats[Int(AthleteBoneIndex.shinL.rawValue)]      = segmentMatrix(from: kneeLP, to: ankleLP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.059 * widthScale, 0.055 * widthScale))
+        mats[Int(AthleteBoneIndex.footL.rawValue)]      = segmentMatrix(from: ankleLP, to: toeLP, forwardRef: SIMD3<Float>(0, 0, 1), radiusXY: SIMD2<Float>(0.045, 0.050))
         mats[Int(AthleteBoneIndex.bootToeL.rawValue)]   = mats[Int(AthleteBoneIndex.footL.rawValue)]
 
-        mats[Int(AthleteBoneIndex.thighR.rawValue)]     = segmentMatrix(from: hipRP, to: kneeRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.078 * widthScale, 0.074 * widthScale))
-        mats[Int(AthleteBoneIndex.shinR.rawValue)]      = segmentMatrix(from: kneeRP, to: ankleRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.056 * widthScale, 0.054 * widthScale))
-        mats[Int(AthleteBoneIndex.footR.rawValue)]      = segmentMatrix(from: ankleRP, to: toeRP, forwardRef: SIMD3<Float>(0, 0, 1), radiusXY: SIMD2<Float>(0.046, 0.048))
+        mats[Int(AthleteBoneIndex.thighR.rawValue)]     = segmentMatrix(from: hipRP + torsoUp * 0.02, to: kneeRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.086 * widthScale, 0.080 * widthScale))
+        mats[Int(AthleteBoneIndex.shinR.rawValue)]      = segmentMatrix(from: kneeRP, to: ankleRP, forwardRef: fwd, radiusXY: SIMD2<Float>(0.059 * widthScale, 0.055 * widthScale))
+        mats[Int(AthleteBoneIndex.footR.rawValue)]      = segmentMatrix(from: ankleRP, to: toeRP, forwardRef: SIMD3<Float>(0, 0, 1), radiusXY: SIMD2<Float>(0.045, 0.050))
 
         return mats
     }
@@ -214,12 +251,14 @@ public enum VeloraSkinningPalette {
 // MARK: - 3-Tier LOD Anatomically Proportioned Skinned Athlete Mesh Builder
 
 public enum VeloraAthleteMeshBuilder {
-    /// Builds Tier 0 (high-detail closeup), Tier 1 (broadcast gameplay), and Tier 2 (wide/distant) rigged athlete meshes!
+    /// Builds Tier 0 (high-detail closeup), Tier 1 (broadcast gameplay), and Tier 2 (wide/distant) rigged athlete meshes.
+    /// Triangle budgets are concentrated on the sculpted head, 3D hair cap, and upper-body silhouette while keeping
+    /// 22-player broadcast scenes lightweight for the A12 Bionic GPU.
     public static func buildAthleteLODMeshes(device: MTLDevice) -> [GPUMeshBuffer] {
         return [
-            buildRiggedAthlete(device: device, radialSlices: 20, axialRings: 7, includeFacialAndHairDetail: true),
-            buildRiggedAthlete(device: device, radialSlices: 12, axialRings: 5, includeFacialAndHairDetail: true),
-            buildRiggedAthlete(device: device, radialSlices: 7,  axialRings: 3, includeFacialAndHairDetail: false)
+            buildRiggedAthlete(device: device, radialSlices: 16, axialRings: 5, headSlices: 28, headRings: 18, includeDetail: true),
+            buildRiggedAthlete(device: device, radialSlices: 10, axialRings: 4, headSlices: 16, headRings: 10, includeDetail: true),
+            buildRiggedAthlete(device: device, radialSlices: 7,  axialRings: 3, headSlices: 10, headRings: 6,  includeDetail: false)
         ]
     }
 
@@ -227,18 +266,79 @@ public enum VeloraAthleteMeshBuilder {
         device: MTLDevice,
         radialSlices: Int,
         axialRings: Int,
-        includeFacialAndHairDetail: Bool
+        headSlices: Int,
+        headRings: Int,
+        includeDetail: Bool
     ) -> GPUMeshBuffer {
         var vertices: [SkinnedMeshVertex] = []
         var indices: [UInt32] = []
 
-        /// Lofts a contoured anatomical limb/torso segment along local Z in [0..1] (unit bone space!) and closes both
-        /// ends with domes, so limbs read as rounded capsules (no open tube ends or flat discs at joints and crown).
-        /// `startDome` / `endDome` are the dome depths in bone-length units (about world radius / world length).
+        /// Parametric grid helper that computes true outward normals via finite differences (dP/du x dP/dv),
+        /// paired with inverse-transpose bone normal transformation in VeloraShaders.metal.
+        func addParametricSurface(
+            bone: AthleteBoneIndex,
+            slices: Int,
+            rings: Int,
+            materialAt: (Float, Float) -> UInt32,
+            positionAt: (Float, Float) -> SIMD3<Float>,
+            secondaryBoneAt: ((Float) -> (UInt16, Float))? = nil
+        ) {
+            let baseVertex = UInt32(vertices.count)
+            let du: Float = 0.0025
+            let dv: Float = 0.0025
+
+            for r in 0...rings {
+                let v = Float(r) / Float(rings)
+                let (secBone, secW) = secondaryBoneAt?(v) ?? (0, 0)
+                for s in 0...slices {
+                    let u = Float(s) / Float(slices)
+                    let p = positionAt(u, v)
+
+                    // Finite-difference tangent vectors for accurate sculpted shading
+                    let uNext = u + du
+                    let uPrev = u - du
+                    let vNext = min(1.0, v + dv)
+                    let vPrev = max(0.0, v - dv)
+                    let dPdu = positionAt(uNext, v) - positionAt(uPrev, v)
+                    let dPdv = positionAt(u, vNext) - positionAt(u, vPrev)
+                    var n = simd_cross(dPdu, dPdv)
+                    if simd_length_squared(n) < 1e-10 {
+                        n = SIMD3<Float>(0, 0, v > 0.5 ? 1.0 : -1.0)
+                    } else {
+                        n = simd_normalize(n)
+                    }
+
+                    vertices.append(SkinnedMeshVertex(
+                        position: p,
+                        normal: n,
+                        uv: SIMD2<Float>(u, v),
+                        boneIndex: bone.rawValue,
+                        secondaryBone: secBone,
+                        secondaryWeight: secW,
+                        materialRegion: materialAt(u, v)
+                    ))
+                }
+            }
+
+            let ringStride = UInt32(slices + 1)
+            for r in 0..<UInt32(rings) {
+                for s in 0..<UInt32(slices) {
+                    let i0 = baseVertex + r * ringStride + s
+                    let i1 = i0 + 1
+                    let i2 = i0 + ringStride
+                    let i3 = i2 + 1
+                    indices.append(contentsOf: [i0, i1, i2, i1, i3, i2])
+                }
+            }
+        }
+
+        /// Lofts a contoured anatomical limb/torso segment along local Z in [0..1] with smooth dome caps
+        /// and optional center-offset sculpting (e.g. pectorals forward, calf gastrocnemius backward).
         func addAnatomicalSegment(
             bone: AthleteBoneIndex,
             materialAtZ: (Float) -> UInt32,
-            profileRadiusAtZ: (Float, Float) -> Float, // (zNorm, theta) -> radius multiplier around 1.0
+            profileRadiusAtZ: (Float, Float) -> Float,
+            centerOffsetAtZ: ((Float) -> SIMD2<Float>)? = nil,
             startDome: Float = 0.14,
             endDome: Float = 0.14,
             ringCount: Int? = nil,
@@ -248,8 +348,7 @@ public enum VeloraAthleteMeshBuilder {
                 var profileZ: Float
                 var z: Float
                 var radiusScale: Float
-                var normalZ: Float
-                var lateral: Float
+                var isEndDome: Bool
             }
             let baseVertex = UInt32(vertices.count)
             let slices = radialSlices
@@ -257,34 +356,52 @@ public enum VeloraAthleteMeshBuilder {
             let domeRings = max(1, rings / 2)
 
             var ringList: [Ring] = []
-            // Start dome, pole first. Normal z is pre-scaled by the dome depth because the skinning matrix scales
-            // local z by the bone length and x/y by the (much smaller) radius.
             for k in stride(from: domeRings, through: 1, by: -1) {
                 let phi = Float(k) / Float(domeRings) * (.pi / 2)
-                ringList.append(Ring(profileZ: 0, z: -startDome * sin(phi), radiusScale: cos(phi), normalZ: -startDome * sin(phi), lateral: cos(phi)))
+                ringList.append(Ring(profileZ: 0, z: -startDome * sin(phi), radiusScale: cos(phi), isEndDome: false))
             }
             for r in 0...rings {
                 let z = Float(r) / Float(rings)
-                ringList.append(Ring(profileZ: z, z: z, radiusScale: 1, normalZ: 0, lateral: 1))
+                ringList.append(Ring(profileZ: z, z: z, radiusScale: 1, isEndDome: false))
             }
             for k in 1...domeRings {
                 let phi = Float(k) / Float(domeRings) * (.pi / 2)
-                ringList.append(Ring(profileZ: 1, z: 1 + endDome * sin(phi), radiusScale: cos(phi), normalZ: endDome * sin(phi), lateral: cos(phi)))
+                ringList.append(Ring(profileZ: 1, z: 1 + endDome * sin(phi), radiusScale: cos(phi), isEndDome: true))
             }
 
-            let bodyRingCount = ringList.count - domeRings
-            for (ringIndex, ring) in ringList.enumerated() {
-                // End-dome rings can override the material (e.g. the shirt over the shoulders, so the collar trim
-                // is only the thin band where the dome starts)
-                let isEndDomeRing = ringIndex >= bodyRingCount
-                let mat = (isEndDomeRing ? endDomeMaterial : nil) ?? materialAtZ(ring.profileZ)
+            // Precompute positions so normals come from true neighboring surface tangents
+            let cols = slices + 1
+            var gridPos = [SIMD3<Float>](repeating: .zero, count: ringList.count * cols)
+            for (rIdx, ring) in ringList.enumerated() {
+                let off = centerOffsetAtZ?(ring.profileZ) ?? .zero
                 for s in 0...slices {
                     let u = Float(s) / Float(slices)
                     let theta = u * 2.0 * .pi
                     let rad = profileRadiusAtZ(ring.profileZ, theta) * max(0, ring.radiusScale)
+                    gridPos[rIdx * cols + s] = SIMD3<Float>(off.x + cos(theta) * rad, off.y + sin(theta) * rad, ring.z)
+                }
+            }
+
+            for (rIdx, ring) in ringList.enumerated() {
+                let mat = (ring.isEndDome ? endDomeMaterial : nil) ?? materialAtZ(ring.profileZ)
+                let rPrev = max(0, rIdx - 1)
+                let rNext = min(ringList.count - 1, rIdx + 1)
+                for s in 0...slices {
+                    let u = Float(s) / Float(slices)
+                    let sPrev = (s == 0) ? (slices - 1) : (s - 1)
+                    let sNext = (s == slices) ? 1 : (s + 1)
+                    let p = gridPos[rIdx * cols + s]
+                    let dU = gridPos[rIdx * cols + sNext] - gridPos[rIdx * cols + sPrev]
+                    let dV = gridPos[rNext * cols + s] - gridPos[rPrev * cols + s]
+                    var n = simd_cross(dU, dV)
+                    if simd_length_squared(n) < 1e-10 {
+                        n = SIMD3<Float>(0, 0, ring.isEndDome ? 1.0 : -1.0)
+                    } else {
+                        n = simd_normalize(n)
+                    }
                     vertices.append(SkinnedMeshVertex(
-                        position: SIMD3<Float>(cos(theta) * rad, sin(theta) * rad, ring.z),
-                        normal: SIMD3<Float>(cos(theta) * ring.lateral, sin(theta) * ring.lateral, ring.normalZ),
+                        position: p,
+                        normal: n,
                         uv: SIMD2<Float>(u, ring.profileZ),
                         boneIndex: bone.rawValue,
                         materialRegion: mat
@@ -292,7 +409,7 @@ public enum VeloraAthleteMeshBuilder {
                 }
             }
 
-            let ringStride = UInt32(slices + 1)
+            let ringStride = UInt32(cols)
             for r in 0..<UInt32(ringList.count - 1) {
                 for s in 0..<UInt32(slices) {
                     let i0 = baseVertex + r * ringStride + s
@@ -308,86 +425,218 @@ public enum VeloraAthleteMeshBuilder {
         addAnatomicalSegment(
             bone: .pelvis,
             materialAtZ: { _ in 3 }, // MAT_SHORTS
-            profileRadiusAtZ: { z, _ in 0.92 + 0.12 * sin(z * .pi) },
-            startDome: 0.25,
-            endDome: 0.10
+            profileRadiusAtZ: { z, theta in
+                let gluteBack: Float = (z < 0.65) ? max(0, -cos(theta)) * 0.14 * sin((z / 0.65) * .pi) : 0.0
+                return 0.94 + 0.08 * sin(z * .pi) + gluteBack
+            },
+            startDome: 0.24,
+            endDome: 0.12
         )
 
-        // 2. Torso & Athletic Chest / Jersey + Collar Trim
+        // 2. Athletic Torso: tapered waist, sculpted pectorals, broad shoulder shelf sloping into trapezius & crew collar
         addAnatomicalSegment(
             bone: .chest,
-            materialAtZ: { z in z > 0.97 ? 2 : 1 }, // MAT_SHIRT_SECONDARY collar trim (top ring) + MAT_SHIRT_PRIMARY
+            materialAtZ: { z in z > 0.94 ? 2 : 1 }, // Crisp crew-neck collar trim + jersey body
             profileRadiusAtZ: { z, theta in
-                // Tapered waist widening smoothly into athletic V-taper chest & pectorals
-                let vTaper = 0.84 + 0.24 * z
-                let chestContour = 1.0 + 0.06 * cos(2.0 * theta)
-                return vTaper * chestContour
+                let cosT = cos(theta)
+                let sinT = sin(theta)
+                // Waist-to-ribcage V-taper, then smooth deltoid/trapezius shoulder slope into neck above z = 0.84
+                let baseWidth: Float
+                if z < 0.82 {
+                    baseWidth = 0.78 + 0.26 * (z / 0.82)
+                } else {
+                    let shoulderT = (z - 0.82) / 0.18
+                    // Keep lateral shoulders full until z = 0.88, then taper cleanly to collar width
+                    let trapeziusDrop = shoulderT * shoulderT * (3.0 - 2.0 * shoulderT)
+                    baseWidth = MathUtil.lerp(1.04, 0.36, t: trapeziusDrop)
+                }
+                let pecSwell = max(0, cosT) * 0.10 * sin(MathUtil.clamp((z - 0.38) / 0.48, 0, 1) * .pi)
+                let shoulderBreadth = (sinT * sinT) * 0.08 * sin(MathUtil.clamp((z - 0.50) / 0.42, 0, 1) * .pi)
+                return baseWidth + pecSwell + shoulderBreadth
+            },
+            centerOffsetAtZ: { z in
+                // Slight natural athletic chest forward posture
+                let fwdShift = 0.05 * sin(z * .pi)
+                return SIMD2<Float>(fwdShift, 0)
             },
             startDome: 0.10,
-            endDome: 0.13, // rounded shoulders / trapezius instead of a flat-topped barrel
-            endDomeMaterial: 1 // shirt over the shoulders; the collar trim stays a thin band
+            endDome: 0.06,
+            ringCount: axialRings + 2,
+            endDomeMaterial: 1
         )
 
-        // 3. Neck (Skin)
+        // 3. Athletic Neck (thick trapezius base tapering gently toward jaw, tucked cleanly into collar & skull)
         addAnatomicalSegment(
             bone: .neck,
             materialAtZ: { _ in 0 },
-            profileRadiusAtZ: { z, _ in 1.05 - 0.12 * z },
-            startDome: 0.10,
-            endDome: 0.10
-        )
-
-        // 4. Sculpted Cranium, Jawline, Nose & Ears. The whole head is MAT_HEAD (8): face features, hairline,
-        // hairstyle and beard are drawn by the procedural head shader from uv (u = angle, 0 = forward; v = chin->crown),
-        // so every LOD gets the same face and the hairline does not depend on ring spacing.
-        addAnatomicalSegment(
-            bone: .head,
-            materialAtZ: { _ in 8 },
             profileRadiusAtZ: { z, theta in
-                // Tapered chin at z=0, cheekbones at z=0.45, rounded cranium at z=0.75, nose along +X (theta ~ 0)
-                let verticalOval = sin(max(0.12, min(0.96, z)) * .pi) * 0.55 + 0.58
-                let noseWindow = max(0, 1 - abs(z - 0.45) / 0.15)
-                let nose: Float = includeFacialAndHairDetail ? pow(max(0, cos(theta)), 6) * 0.16 * noseWindow : 0.0
-                let earWindow = max(0, 1 - abs(z - 0.50) / 0.10)
-                let ears: Float = includeFacialAndHairDetail ? pow(abs(sin(theta)), 8) * 0.07 * earWindow : 0.0
-                let chinTaper: Float = z < 0.3 ? (0.3 - z) * 0.25 * (1 - abs(cos(theta))) : 0.0
-                let hairVolume = 0.06 * MathUtil.clamp((z - 0.58) / 0.2, 0, 1)
-                return verticalOval + nose + ears + hairVolume - chinTaper
+                let trapFlare = (1.0 - z) * (1.0 - z) * (0.28 + 0.14 * abs(sin(theta)))
+                return 0.96 + trapFlare
             },
             startDome: 0.12,
-            endDome: 0.22, // round crown
-            ringCount: includeFacialAndHairDetail ? axialRings + 3 : axialRings + 1
+            endDome: 0.14,
+            ringCount: max(3, axialRings - 1)
         )
 
-        // 5. Left & Right Arms (Short-Sleeve Jersey + Muscular Forearm + Hand)
+        // 4. Sculpted 3D Anatomical Head (Exact chin-to-crown z in [0..1] = H/7.5, ZERO beehive overshoot!)
+        // Shared surface evaluator so the 3D hair cap sits seamlessly over the cranium.
+        func sculptedHeadPoint(u: Float, v: Float) -> SIMD3<Float> {
+            let theta = u * 2.0 * .pi
+            let cosT = cos(theta) // +1 = nose/face forward, -1 = occiput back of skull
+            let sinT = sin(theta) // +/-1 = left/right ears
+            let absSinT = abs(sinT)
+
+            // Spherical polar mapping: v = 0 -> chin/jaw bottom pole, v = 1 -> crown apex
+            let phi = v * .pi
+            let sinPhi = sin(phi)
+
+            // Cranial dome (v >= 0.46) is broad and spherical; lower face (v < 0.46) tapers cleanly into jaw & chin
+            let craniumBlend = MathUtil.clamp((v - 0.36) / 0.28, 0, 1)
+            let smoothCranium = craniumBlend * craniumBlend * (3.0 - 2.0 * craniumBlend)
+
+            // Cranium sits slightly back (-X); chin & lower face sit slightly forward (+X)
+            let occiputShift: Float = -0.14 * sin(MathUtil.clamp((v - 0.30) / 0.65, 0, 1) * .pi)
+            let chinForwardShift: Float = 0.18 * (1.0 - smoothCranium) * sin(MathUtil.clamp(v / 0.44, 0, 1) * .pi)
+            let centerX = occiputShift + chinForwardShift
+
+            // Width (Y) and depth (X) envelope: fuller rounded skull top, sculpted tapered jaw below
+            let topRoundBoost: Float = 1.0 + 0.12 * sin(MathUtil.clamp((v - 0.48) / 0.52, 0, 1) * .pi)
+            let jawTaperY: Float = MathUtil.lerp(0.68, 1.02, t: smoothCranium)
+            let jawAngleShelf: Float = (v > 0.14 && v < 0.36) ? (0.07 * sin(((v - 0.14) / 0.22) * .pi) * absSinT) : 0.0
+            let frontFaceFlatten: Float = (cosT > 0 && v > 0.15 && v < 0.72) ? (1.0 - 0.06 * cosT * cosT) : 1.0
+
+            var rx = sinPhi * topRoundBoost * frontFaceFlatten * MathUtil.lerp(0.84, 1.02, t: smoothCranium)
+            var ry = sinPhi * topRoundBoost * jawTaperY + jawAngleShelf
+
+            if includeDetail {
+                @inline(__always) func gauss(_ x: Float, _ center: Float, _ width: Float) -> Float {
+                    let d = (x - center) / width
+                    return exp(-(d * d))
+                }
+                let az = abs(atan2(sinT, cosT))
+                let cosPos = max(0, cosT)
+
+                // Brow ridge (supraorbital arch at v ~ 0.575)
+                let browV = gauss(v, 0.575, 0.055)
+                let browA = cosPos * cosPos * cosPos
+                rx += 0.065 * browV * browA
+
+                // Eye sockets (orbital recesses at v ~ 0.50, |theta| ~ 0.38 rad)
+                let eyeSocket = gauss(v, 0.50, 0.052) * gauss(az, 0.38, 0.20)
+                rx -= 0.075 * eyeSocket
+
+                // Cheekbones (zygomatic arches at v ~ 0.40, |theta| ~ 0.68 rad)
+                let cheek = gauss(v, 0.40, 0.075) * gauss(az, 0.68, 0.32)
+                rx += 0.045 * cheek
+                ry += 0.055 * cheek
+
+                // Sculpted 3D Nose (bridge from v=0.52 down to tip at v=0.362, dropping cleanly to philtrum at v=0.315)
+                let noseBridge = gauss(v, 0.415, 0.088) * MathUtil.clamp((v - 0.315) / 0.045, 0, 1)
+                let noseTip = gauss(v, 0.362, 0.032)
+                let c2 = cosPos * cosPos
+                let c4 = c2 * c2
+                let c10 = c4 * c4 * c2
+                rx += c10 * (0.14 * noseBridge + 0.11 * noseTip)
+
+                // Lips cushion (v ~ 0.228) & chin boss (v ~ 0.095)
+                let lipsBump = gauss(v, 0.228, 0.032) * (c4 * c4)
+                let chinBoss = gauss(v, 0.095, 0.048) * c4
+                rx += 0.055 * lipsBump + 0.070 * chinBoss
+
+                // Sculpted 3D Ears at +/-Y (v in [0.35, 0.55])
+                let ear = gauss(v, 0.455, 0.072) * gauss(az, 1.56, 0.16)
+                ry += 0.145 * ear
+            }
+
+            // True vertical height strictly inside [0.0, 1.0]: cosine sphere mapping rounded cleanly at crown & chin
+            let z = 0.5 - 0.5 * cos(phi)
+            return SIMD3<Float>(centerX + cosT * rx, sinT * ry, z)
+        }
+
+        addParametricSurface(
+            bone: .head,
+            slices: headSlices,
+            rings: headRings,
+            materialAt: { _, _ in 8 }, // MAT_HEAD
+            positionAt: { u, v in sculptedHeadPoint(u: u, v: v) }
+        )
+
+        // 4B. Real 3D Volumetric Hair Cap Geometry (bound to .hairCrown, MAT_HAIR = 6; per-style sculpted in vertex shader!)
+        // Exact same radial slice count as the head so hair chords never poke inside the scalp at any LOD.
+        let hairSlices = headSlices
+        let hairRings = max(4, headRings / 2)
+        addParametricSurface(
+            bone: .hairCrown,
+            slices: hairSlices,
+            rings: hairRings,
+            materialAt: { _, _ in 6 }, // MAT_HAIR
+            positionAt: { u, vCap in
+                let fu = u > 0.5 ? u - 1.0 : u
+                let a = abs(fu) // 0 = forehead, 0.25 = ear/temple, 0.5 = back nape
+                let toSide = MathUtil.clamp((a - 0.06) / 0.14, 0, 1)
+                let sSide = toSide * toSide * (3.0 - 2.0 * toSide)
+                let toBack = MathUtil.clamp((a - 0.26) / 0.18, 0, 1)
+                let sBack = toBack * toBack * (3.0 - 2.0 * toBack)
+                let hairlineV = MathUtil.lerp(MathUtil.lerp(0.65, 0.54, t: sSide), 0.26, t: sBack)
+                let headV = MathUtil.lerp(hairlineV, 1.0, t: vCap)
+                let basePt = sculptedHeadPoint(u: u, v: headV)
+                // Tuck rim slightly inside skull at vCap == 0 so hairline never floats, then lift cleanly above scalp!
+                let outDir = simd_normalize(SIMD3<Float>(basePt.x + 0.06, basePt.y, basePt.z - 0.52) + SIMD3<Float>(0, 0, 1e-5))
+                let rimTaper = MathUtil.clamp(vCap / 0.18, 0, 1)
+                let thickness = MathUtil.lerp(-0.025, 0.065, t: rimTaper)
+                return basePt + outDir * thickness
+            }
+        )
+
+        // 5. Left & Right Muscular Arms (Deltoid shoulder cap + short jersey sleeve + bicep/tricep + forearm + sculpted hand)
         for (uArm, fArm, hand) in [
             (AthleteBoneIndex.upperArmL, AthleteBoneIndex.forearmL, AthleteBoneIndex.handL),
             (AthleteBoneIndex.upperArmR, AthleteBoneIndex.forearmR, AthleteBoneIndex.handR)
         ] {
             addAnatomicalSegment(
                 bone: uArm,
-                materialAtZ: { z in z < 0.62 ? 1 : (z < 0.68 ? 2 : 0) }, // Jersey sleeve + cuff + bicep skin
-                profileRadiusAtZ: { z, _ in (z < 0.68 ? 1.12 : 0.96) * (1.05 - 0.14 * z) },
-                startDome: 0.20,
-                endDome: 0.15
+                materialAtZ: { z in z < 0.54 ? 1 : (z < 0.60 ? 2 : 0) }, // Short-sleeve jersey + cuff + athletic bicep
+                profileRadiusAtZ: { z, theta in
+                    // Full deltoid shoulder cap (z ~ 0.10), relaxed sleeve drape, then bicep/tricep contour to elbow
+                    let dSh = (z - 0.08) / 0.18
+                    let deltoidCap = 0.22 * exp(-(dSh * dSh))
+                    let sleeveLooseness: Float = z < 0.60 ? 0.12 : 0.0
+                    let bicepFullness = 0.09 * sin(MathUtil.clamp((z - 0.42) / 0.46, 0, 1) * .pi) * (0.6 + 0.4 * abs(cos(theta)))
+                    return (0.98 - 0.20 * z) + deltoidCap + sleeveLooseness + bicepFullness
+                },
+                startDome: 0.26, // Rounded deltoid cap blending cleanly into torso shoulder shelf
+                endDome: 0.16
             )
             addAnatomicalSegment(
                 bone: fArm,
                 materialAtZ: { _ in 0 },
-                profileRadiusAtZ: { z, _ in 1.02 - 0.26 * z },
-                startDome: 0.15,
-                endDome: 0.12
+                profileRadiusAtZ: { z, theta in
+                    // Muscular brachioradialis upper-forearm bulge tapering smoothly to an athletic wrist
+                    let dArm = (z - 0.24) / 0.22
+                    let muscleBelly = 0.18 * exp(-(dArm * dArm)) * (0.7 + 0.3 * abs(cos(theta)))
+                    return (0.94 - 0.30 * z) + muscleBelly
+                },
+                startDome: 0.16,
+                endDome: 0.10
             )
+            // Sculpted Palm + Thumb + Slightly Cupped Fingers (elliptical palm cross-section, NOT a tube!)
             addAnatomicalSegment(
                 bone: hand,
                 materialAtZ: { _ in 0 },
-                profileRadiusAtZ: { z, _ in 0.95 - 0.25 * z },
-                startDome: 0.20,
-                endDome: 0.35
+                profileRadiusAtZ: { z, theta in
+                    // Wider across knuckles (z ~ 0.45), thumb bulge on front (+X), tapered fingertips (z ~ 0.95)
+                    let palmWidth = 0.82 + 0.26 * sin(MathUtil.clamp(z / 0.85, 0, 1) * .pi)
+                    let thumbBump = (z > 0.12 && z < 0.58) ? max(0, cos(theta)) * 0.28 * sin(((z - 0.12) / 0.46) * .pi) : 0.0
+                    let fingerTaper: Float = z > 0.65 ? (1.0 - 0.35 * ((z - 0.65) / 0.35)) : 1.0
+                    return (palmWidth + thumbBump) * fingerTaper
+                },
+                startDome: 0.18,
+                endDome: 0.24,
+                ringCount: max(3, axialRings - 1)
             )
         }
 
-        // 6. Left & Right Legs (Shorts Hem + Quadriceps Skin + Knee + Athletic Calf Sock + Contoured Football Boot!)
+        // 6. Left & Right Athletic Legs (Shorts + Quadriceps/Hamstring + Knee + Sculpted Calf Sock + Contoured Boot)
         for (thigh, shin, foot) in [
             (AthleteBoneIndex.thighL, AthleteBoneIndex.shinL, AthleteBoneIndex.footL),
             (AthleteBoneIndex.thighR, AthleteBoneIndex.shinR, AthleteBoneIndex.footR)
@@ -395,31 +644,40 @@ public enum VeloraAthleteMeshBuilder {
             addAnatomicalSegment(
                 bone: thigh,
                 materialAtZ: { z in z < 0.56 ? 3 : 0 }, // MAT_SHORTS upper thigh -> MAT_SKIN quad/knee
-                profileRadiusAtZ: { z, _ in (z < 0.56 ? 1.14 : 1.0) * (1.08 - 0.24 * z) },
-                startDome: 0.18,
-                endDome: 0.12
+                profileRadiusAtZ: { z, theta in
+                    let shortsFlare: Float = z < 0.56 ? 0.15 : 0.0
+                    let quadCurve = 0.10 * max(0, cos(theta)) * sin(z * .pi)
+                    return (1.04 - 0.28 * z) + shortsFlare + quadCurve
+                },
+                startDome: 0.20,
+                endDome: 0.14
             )
             addAnatomicalSegment(
                 bone: shin,
-                materialAtZ: { z in z < 0.18 ? 0 : (z < 0.24 ? 2 : 4) }, // Knee skin -> sock turnover band -> MAT_SOCKS
-                profileRadiusAtZ: { z, _ in
-                    // Realistic gastrocnemius calf swell around z=0.35 tapering cleanly to Achilles ankle at z=0.95
-                    let calfSwell = sin(MathUtil.clamp((z - 0.1) * 1.4, 0, 1) * .pi) * 0.20
-                    return 0.88 + calfSwell - 0.22 * z
+                materialAtZ: { z in z < 0.18 ? 0 : (z < 0.24 ? 2 : 4) }, // Knee skin -> sock turnover -> MAT_SOCKS
+                profileRadiusAtZ: { z, theta in
+                    let calfSwell = sin(MathUtil.clamp((z - 0.08) / 0.65, 0, 1) * .pi) * (0.16 + 0.12 * max(0, -cos(theta)))
+                    return 0.88 + calfSwell - 0.28 * z
                 },
-                startDome: 0.12,
+                centerOffsetAtZ: { z in
+                    // Gastrocnemius belly sits anatomically behind the shin axis (-X)
+                    let backCalf = -0.10 * sin(MathUtil.clamp((z - 0.12) / 0.55, 0, 1) * .pi)
+                    return SIMD2<Float>(backCalf, 0)
+                },
+                startDome: 0.14,
                 endDome: 0.10
             )
             addAnatomicalSegment(
                 bone: foot,
                 materialAtZ: { _ in 5 }, // MAT_BOOTS
                 profileRadiusAtZ: { z, theta in
-                    let archTaper = 1.02 - 0.22 * z
-                    let soleFlatten: Float = theta > .pi ? 0.82 : 1.05
-                    return archTaper * soleFlatten
+                    let vampTaper = 1.00 - 0.24 * z
+                    let soleFlat: Float = cos(theta) < 0 ? 0.68 : 1.04 // Flat studded sole (-X in boot bone frame = down!)
+                    return vampTaper * soleFlat
                 },
-                startDome: 0.25, // heel
-                endDome: 0.30    // rounded toe box
+                startDome: 0.24,
+                endDome: 0.28,
+                ringCount: max(3, axialRings - 1)
             )
         }
 

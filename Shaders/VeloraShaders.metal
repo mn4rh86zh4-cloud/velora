@@ -62,9 +62,57 @@ vertex SkinnedVertexOut athleteSkinnedVertex(
     constant FrameUniforms& frame [[buffer(1)]],
     constant AthleteUniforms& athlete [[buffer(2)]]
 ) {
-    float4 localPos = float4(in.position, 1.0);
+    float3 localPos = in.position;
     float3 localNrm = in.normal;
 
+    // Per-style 3D volumetric hair sculpting in head-bone local space (zero extra draw calls or mesh buffers!)
+    if (in.materialRegion == MAT_HAIR) {
+        uint style = athlete.faceMeta.x;
+        float u = in.uv.x;
+        float vCap = in.uv.y;
+        float fu = u > 0.5 ? u - 1.0 : u;
+        float a = fabs(fu);
+        float seed = float(athlete.faceMeta.z) * 0.137;
+
+        float3 outDir = normalize(float3(localPos.x + 0.08, localPos.y, (localPos.z - 0.54) * 1.45) + float3(0.0, 0.0, 1e-5));
+        float rimMask = smoothstep(0.0, 0.24, vCap);
+        float topMask = smoothstep(0.28, 0.72, vCap);
+        float sideMask = smoothstep(0.10, 0.28, a) * (1.0 - topMask);
+        float backMask = smoothstep(0.24, 0.44, a);
+
+        float radialLift = 0.0;
+        if (style == 0u) {          // buzz: crisp close-cropped skull hug
+            radialLift = -0.035 * rimMask;
+        } else if (style == 1u) {   // fade: close-tapered sides, sculpted athletic top crop
+            radialLift = -0.035 * sideMask + 0.145 * topMask * rimMask;
+        } else if (style == 2u) {   // curls: full rounded curly volume with organic 3D crown relief
+            float curlBump = sin(u * 6.2832 * 11.0 + vCap * 13.0 + seed) * cos(u * 6.2832 * 7.0 - vCap * 9.0);
+            radialLift = (0.19 + 0.060 * curlBump) * rimMask;
+        } else if (style == 3u) {   // locs: fluted dreadlocks draping down back and sides
+            float locFlute = sin(u * 6.2832 * 18.0 + seed);
+            radialLift = (0.155 + 0.050 * locFlute) * rimMask;
+            localPos.z -= 0.18 * (backMask * 0.85 + sideMask * 0.40) * (1.0 - vCap);
+        } else if (style == 4u) {   // textured crop: fuller top + forward athletic fringe
+            float fringe = (1.0 - smoothstep(0.0, 0.16, a)) * smoothstep(0.04, 0.36, vCap) * (1.0 - smoothstep(0.45, 0.75, vCap));
+            radialLift = 0.135 * topMask * rimMask - 0.030 * sideMask + 0.085 * fringe;
+        } else if (style == 5u) {   // swept waves: swept-back crest over crown
+            float wave = sin(vCap * 16.0 + fu * 18.0 + seed);
+            radialLift = (0.145 * (0.62 + 0.55 * topMask) + 0.028 * wave) * rimMask;
+            localPos.x -= 0.06 * topMask * rimMask;
+        } else if (style == 6u) {   // headband: fuller flowing hair cinched cleanly at the headband line
+            float cinchD = (vCap - 0.26) / 0.075;
+            float cinch = exp(-(cinchD * cinchD));
+            radialLift = (0.155 - 0.095 * cinch) * rimMask;
+        } else {                    // top knot: close sides + 3D bun rising at upper-back crown
+            float2 bunDelta = float2((0.5 - a) * 2.2, (vCap - 0.82) * 3.0);
+            float bun = exp(-dot(bunDelta, bunDelta) * 5.2);
+            radialLift = -0.035 * sideMask + 0.035 * topMask * rimMask + 0.34 * bun;
+            localPos.z += 0.12 * bun;
+        }
+        localPos += outDir * radialLift;
+    }
+
+    float4 localPos4 = float4(localPos, 1.0);
     float4 skinnedPos = float4(0.0);
     float3 skinnedNrm = float3(0.0);
 
@@ -73,9 +121,17 @@ vertex SkinnedVertexOut athleteSkinnedVertex(
         if (w > 0.0001) {
             uint bIdx = min(uint(in.boneIndices[i]), 18u);
             float4x4 bm = athlete.boneMatrices[bIdx];
-            skinnedPos += (bm * localPos) * w;
-            float3x3 rotMat = float3x3(bm[0].xyz, bm[1].xyz, bm[2].xyz);
-            skinnedNrm += (rotMat * localNrm) * w;
+            skinnedPos += (bm * localPos4) * w;
+            // Exact inverse-transpose for orthogonal non-uniformly scaled bone matrices (preserves sculpted normals!)
+            float3 c0 = bm[0].xyz;
+            float3 c1 = bm[1].xyz;
+            float3 c2 = bm[2].xyz;
+            float3x3 invTransRot = float3x3(
+                c0 / max(1e-6, dot(c0, c0)),
+                c1 / max(1e-6, dot(c1, c1)),
+                c2 / max(1e-6, dot(c2, c2))
+            );
+            skinnedNrm += (invTransRot * localNrm) * w;
         }
     }
 
@@ -152,7 +208,7 @@ static HeadShade shadeProceduralHead(float2 uv, constant AthleteUniforms& athlet
     float a = fabs(fu);
     float v = uv.y;
     float2 p = float2(fu, v);
-    float2 pm = float2(a, v); // mirrored, so one definition draws both eyes, brows, ears
+    float2 pm = float2(a, v); // mirrored across face centerline
     uint style = athlete.faceMeta.x;
     uint facialHair = athlete.faceMeta.y;
     float seed = float(athlete.faceMeta.z) * 0.137;
@@ -160,106 +216,131 @@ static HeadShade shadeProceduralHead(float2 uv, constant AthleteUniforms& athlet
     float3 skin = athlete.skinColor.rgb;
     float3 hairCol = athlete.hairColor.rgb;
 
-    // Skin: soft tonal variation, warm cheeks, eye sockets
+    // Skin base: subtle pore variation, natural cheek warmth, orbital shadow & under-jaw shading
     float3 col = skin;
     if (detailed) {
-        col *= 1.0 + (veloraValueNoise(p * float2(70.0, 40.0) + seed) - 0.5) * 0.05;
+        col *= 1.0 + (veloraValueNoise(p * float2(75.0, 48.0) + seed) - 0.5) * 0.045;
     }
-    col *= mix(float3(1.0), float3(1.05, 0.97, 0.95), veloraEllipse(pm, float2(0.085, 0.42), float2(0.05, 0.08)));
-    col *= mix(1.0, 0.80, veloraEllipse(pm, float2(0.052, 0.565), float2(0.038, 0.045)) * 0.85);
+    // Warm cheekbones & subtle nasolabial definition
+    col *= mix(float3(1.0), float3(1.05, 0.96, 0.94), veloraEllipse(pm, float2(0.095, 0.39), float2(0.055, 0.075)));
+    // Soft orbital eye-socket depth around v = 0.50
+    col *= mix(1.0, 0.84, veloraEllipse(pm, float2(0.058, 0.508), float2(0.040, 0.042)) * 0.85);
+    // Subtle chin cleft / under-lip shading
+    col *= mix(1.0, 0.86, veloraEllipse(p, float2(0.0, 0.188), float2(0.028, 0.018)));
 
-    // Ears
-    float ear = veloraEllipse(pm, float2(0.25, 0.50), float2(0.035, 0.085));
-    col = mix(col, col * float3(0.92, 0.82, 0.80), ear * 0.6);
-    col *= mix(1.0, 0.7, veloraEllipse(pm, float2(0.25, 0.50), float2(0.014, 0.04)) * ear);
+    // Ears at v = 0.455, |fu| = 0.25
+    float ear = veloraEllipse(pm, float2(0.25, 0.455), float2(0.038, 0.088));
+    col = mix(col, col * float3(0.92, 0.82, 0.79), ear * 0.55);
+    col *= mix(1.0, 0.68, veloraEllipse(pm, float2(0.25, 0.455), float2(0.016, 0.042)) * ear);
 
-    // Nose: bridge highlight and nostrils
-    col *= 1.0 + 0.06 * veloraEllipse(p, float2(0.0, 0.48), float2(0.012, 0.09));
-    col *= mix(1.0, 0.45, veloraEllipse(pm, float2(0.014, 0.395), float2(0.008, 0.006)));
+    // Nose: crisp dorsal bridge highlight, underside shadow & defined nostrils aligned to 3D nose tip (v = 0.362)
+    col *= 1.0 + 0.08 * veloraEllipse(p, float2(0.0, 0.435), float2(0.014, 0.075));
+    col *= mix(1.0, 0.82, veloraEllipse(p, float2(0.0, 0.328), float2(0.024, 0.014)));
+    col *= mix(1.0, 0.38, veloraEllipse(pm, float2(0.0155, 0.348), float2(0.0095, 0.0075)));
 
-    // Lips and mouth line
-    float lips = veloraEllipse(p, float2(0.0, 0.30), float2(0.036, 0.014));
-    col = mix(col, skin * float3(0.80, 0.56, 0.54), lips * 0.85);
-    col *= mix(1.0, 0.55, veloraEllipse(p, float2(0.0, 0.302), float2(0.032, 0.0035)));
+    // Mouth & Lips aligned to sculpted lip cushion at v = 0.228
+    float skinLuma = dot(skin, float3(0.299, 0.587, 0.114));
+    float3 lipTone = mix(skin * float3(0.76, 0.55, 0.52), skin * float3(0.84, 0.54, 0.54), smoothstep(0.25, 0.75, skinLuma));
+    float upperLip = veloraEllipse(p, float2(0.0, 0.236), float2(0.040, 0.011));
+    float lowerLip = veloraEllipse(p, float2(0.0, 0.219), float2(0.036, 0.012));
+    float lips = saturate(max(upperLip, lowerLip));
+    col = mix(col, lipTone, lips * 0.90);
+    // Crisp mouth parting line & subtle corner dimples
+    col *= mix(1.0, 0.42, veloraEllipse(p, float2(0.0, 0.228), float2(0.039, 0.0042)));
 
-    // Facial hair: stubble or a full beard along the jaw, with a moustache
+    // Facial hair: stubble or trimmed athletic beard along jaw & chin + moustache (v = 0.268)
     if (facialHair > 0u) {
-        float jaw = (1.0 - smoothstep(0.40, 0.46, v)) * (1.0 - smoothstep(0.20, 0.27, a));
-        float moustache = veloraEllipse(p, float2(0.0, 0.336), float2(0.040, 0.012));
+        float jaw = (1.0 - smoothstep(0.32, 0.38, v)) * (1.0 - smoothstep(0.18, 0.24, a));
+        float moustache = veloraEllipse(p, float2(0.0, 0.268), float2(0.046, 0.014));
         float region = max(jaw * (1.0 - lips), moustache);
-        float grain = detailed ? veloraValueNoise(p * float2(260.0, 160.0) + seed) : 0.5;
-        float amount = (facialHair == 1u ? 0.32 : 0.82) * region * (0.7 + 0.6 * grain);
-        col = mix(col, hairCol * 0.85, saturate(amount));
+        float grain = detailed ? veloraValueNoise(p * float2(240.0, 150.0) + seed) : 0.5;
+        float amount = (facialHair == 1u ? 0.34 : 0.84) * region * (0.72 + 0.56 * grain);
+        col = mix(col, hairCol * 0.82, saturate(amount));
     }
 
-    // Eyes: sclera, iris and the upper lid line
-    float eyeWhite = veloraEllipse(pm, float2(0.052, 0.552), float2(0.021, 0.0105));
-    float iris = veloraEllipse(pm, float2(0.050, 0.552), float2(0.0095, 0.0105));
-    float lid = veloraEllipse(pm, float2(0.052, 0.560), float2(0.023, 0.0045));
-    col = mix(col, float3(0.80, 0.78, 0.74), eyeWhite);
-    col = mix(col, float3(0.16, 0.10, 0.06), iris * eyeWhite);
-    col = mix(col, skin * 0.35, lid * 0.8);
+    // Readable, expressive Eyes at anatomical mid-head (v = 0.500, |fu| = 0.058)
+    float eyeWhite = veloraEllipse(pm, float2(0.058, 0.500), float2(0.0255, 0.0142));
+    float iris = veloraEllipse(pm, float2(0.056, 0.500), float2(0.0120, 0.0132));
+    float pupil = veloraEllipse(pm, float2(0.056, 0.500), float2(0.0058, 0.0068));
+    // Per-player natural iris tint (dark espresso, warm hazel, deep slate)
+    float irisRoll = fract(seed * 3.17);
+    float3 irisCol = irisRoll < 0.65 ? float3(0.14, 0.08, 0.05) : (irisRoll < 0.88 ? float3(0.24, 0.16, 0.08) : float3(0.14, 0.20, 0.24));
+    float catchlight = detailed ? veloraEllipse(pm, float2(0.051, 0.505), float2(0.0042, 0.0042)) : 0.0;
+    float upperLash = veloraEllipse(pm, float2(0.058, 0.511), float2(0.0275, 0.0052));
+    float lowerLid  = veloraEllipse(pm, float2(0.058, 0.487), float2(0.023, 0.0032));
 
-    // Brows, drooping slightly at the outer ends
-    float2 browP = float2(a, v + 6.0 * (a - 0.055) * (a - 0.055));
-    float brow = veloraEllipse(browP, float2(0.055, 0.618), float2(0.033, 0.0075));
-    col = mix(col, hairCol * 0.75, brow * 0.9);
+    col = mix(col, float3(0.88, 0.86, 0.83), eyeWhite);
+    col = mix(col, irisCol, iris * eyeWhite);
+    col = mix(col, float3(0.04, 0.03, 0.03), pupil * eyeWhite);
+    col = mix(col, float3(0.98, 0.97, 0.95), catchlight * eyeWhite * 0.85);
+    col = mix(col, skin * 0.28, upperLash * 0.90);
+    col = mix(col, skin * 0.72, lowerLid * 0.45);
 
-    // Hairstyle: hairline shape and density per style (HairStyleType order)
-    float front = 0.70, side = 0.57, back = 0.32, density = 1.0;
-    if (style == 0u) {          // buzz
-        front = 0.735; side = 0.60; back = 0.40; density = 0.55;
-    } else if (style == 1u) {   // fade: full on top, fading to skin over the ears
-        front = 0.72; side = 0.60; back = 0.42;
-        density = mix(1.0, 0.15 + 0.85 * smoothstep(0.60, 0.82, v), smoothstep(0.10, 0.18, a));
-    } else if (style == 2u) {   // curls
-        front = 0.68; side = 0.55; back = 0.30;
-    } else if (style == 3u) {   // locs reaching the neck
-        front = 0.69; side = 0.40; back = 0.04;
-    } else if (style == 4u) {   // textured crop
-        front = 0.70; side = 0.585; back = 0.36;
-    } else if (style == 5u) {   // swept waves
-        front = 0.715; side = 0.565; back = 0.30;
-    } else if (style == 6u) {   // headband
-        front = 0.70; side = 0.56; back = 0.30;
-    } else {                    // top knot with short sides
-        front = 0.72; side = 0.60; back = 0.42;
-        density = mix(1.0, 0.6, smoothstep(0.12, 0.2, a) * (1.0 - smoothstep(0.80, 0.88, v)));
-    }
-    float hairline = veloraHairline(a, front, side, back);
-    float edge = max(fwidth(v), 0.004);
-    float coverage = smoothstep(hairline - edge, hairline + edge, v);
+    // Expressive arched Eyebrows (v = 0.568)
+    float2 browP = float2(a, v + 5.2 * (a - 0.060) * (a - 0.060));
+    float brow = veloraEllipse(browP, float2(0.061, 0.568), float2(0.037, 0.0102));
+    col = mix(col, hairCol * 0.72, brow * 0.92);
+
+    // Subtle scalp under-fade & sideburns directly beneath the 3D hair cap so hairline blends organically into skin
+    float hairline = veloraHairline(a, 0.66, 0.54, 0.26);
+    float edge = max(fwidth(v), 0.005);
+    float scalpCover = smoothstep(hairline - edge * 2.5, hairline + edge * 2.5, v);
     if (style != 3u) {
-        coverage *= 1.0 - ear * 0.9; // short styles keep the ears visible
+        scalpCover *= 1.0 - ear * 0.92;
     }
-
-    float n1 = detailed ? veloraValueNoise(float2(fu * 140.0, v * 34.0) + seed) : 0.5;
-    float strands = n1;
-    if (style == 2u) {
-        strands = smoothstep(0.25, 0.75, detailed ? veloraValueNoise(p * float2(180.0, 110.0) + seed) : 0.5);
-    } else if (style == 3u) {
-        strands = 0.5 + 0.5 * sin(fu * 6.2832 * 22.0 + n1 * 2.0);
-    } else if (style == 5u || style == 6u) {
-        strands = 0.5 + 0.5 * sin(v * 90.0 + fu * 50.0 + n1 * 3.0);
-    }
-    float hairMask = saturate(coverage * density);
-    col = mix(col, hairCol * (0.70 + 0.50 * strands), hairMask);
-
-    if (style == 6u) {
-        float band = 1.0 - smoothstep(0.022 - edge, 0.022 + edge, fabs(v - 0.745));
-        col = mix(col, athlete.shirtSecondaryColor.rgb, band);
-        hairMask *= 1.0 - band;
-    }
-    if (style == 7u) {
-        col *= mix(1.0, 0.82, veloraEllipse(p, float2(0.0, 0.93), float2(0.09, 0.05))); // knot shadow on the crown
-    }
+    float fadeStrength = (style == 1u || style == 7u) ? mix(0.75, 0.30, smoothstep(0.10, 0.20, a)) : 0.72;
+    float hairMask = saturate(scalpCover * fadeStrength);
+    col = mix(col, hairCol * 0.82, hairMask);
 
     HeadShade outShade;
     outShade.albedo = col;
-    outShade.roughness = mix(0.52, 0.62, hairMask);
-    outShade.specStrength = mix(0.11, 0.08 + 0.12 * strands, hairMask);
-    outShade.wrap = mix(0.18, 0.02, hairMask);
+    outShade.roughness = mix(0.50, 0.62, hairMask);
+    outShade.specStrength = mix(0.11, 0.08, hairMask);
+    outShade.wrap = mix(0.20, 0.04, hairMask);
     return outShade;
+}
+
+static HeadShade shade3DHairCap(float2 uv, constant AthleteUniforms& athlete) {
+    float fu = uv.x > 0.5 ? uv.x - 1.0 : uv.x;
+    float vCap = uv.y;
+    uint style = athlete.faceMeta.x;
+    float seed = float(athlete.faceMeta.z) * 0.137;
+    bool detailed = athlete.kitMeta.w < 2u;
+    float3 hairCol = athlete.hairColor.rgb;
+
+    float n1 = detailed ? veloraValueNoise(float2(fu * 130.0, vCap * 26.0) + seed) : 0.5;
+    float strands = n1;
+    if (style == 2u) {          // curls
+        strands = smoothstep(0.22, 0.78, detailed ? veloraValueNoise(float2(fu * 150.0, vCap * 90.0) + seed) : 0.5);
+    } else if (style == 3u) {   // locs
+        strands = 0.5 + 0.5 * sin(uv.x * 6.2832 * 18.0 + n1 * 1.6);
+    } else if (style == 5u || style == 6u) { // waves / headband flow
+        strands = 0.5 + 0.5 * sin(vCap * 55.0 + fu * 42.0 + n1 * 2.4);
+    } else if (style == 0u || style == 1u) { // buzz / fade grain
+        strands = 0.35 + 0.65 * (detailed ? veloraValueNoise(float2(fu * 220.0, vCap * 110.0) + seed) : 0.5);
+    }
+
+    // Subtle root-to-crown depth so the 3D hair cap reads with volume instead of flat color
+    float rootAO = 0.76 + 0.24 * smoothstep(0.0, 0.35, vCap);
+    float3 col = hairCol * (0.68 + 0.48 * strands) * rootAO;
+    float roughness = 0.56;
+    float specStrength = 0.10 + 0.14 * strands;
+
+    // Athletic headband in club secondary color on style 6
+    if (style == 6u) {
+        float edge = max(fwidth(vCap), 0.006);
+        float band = 1.0 - smoothstep(0.075 - edge, 0.075 + edge, fabs(vCap - 0.26));
+        col = mix(col, athlete.shirtSecondaryColor.rgb, band);
+        roughness = mix(roughness, 0.80, band);
+        specStrength = mix(specStrength, 0.05, band);
+    }
+
+    HeadShade out;
+    out.albedo = col;
+    out.roughness = roughness;
+    out.specStrength = specStrength;
+    out.wrap = 0.05;
+    return out;
 }
 
 fragment float4 athleteFragment(
@@ -315,9 +396,11 @@ fragment float4 athleteFragment(
         roughness = 0.28;
         specStrength = 0.32;
     } else if (in.materialRegion == MAT_HAIR) {
-        albedo = athlete.hairColor.rgb;
-        roughness = 0.65;
-        specStrength = 0.12;
+        HeadShade hair = shade3DHairCap(in.uv, athlete);
+        albedo = hair.albedo;
+        roughness = hair.roughness;
+        specStrength = hair.specStrength;
+        wrapSubsurface = hair.wrap;
     } else if (in.materialRegion == MAT_FACE_DETAIL) {
         albedo = float3(0.09, 0.08, 0.08);
         roughness = 0.35;
